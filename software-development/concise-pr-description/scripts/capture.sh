@@ -274,16 +274,30 @@ cmd_term() {
     [ ${#ARGS[@]} -gt 0 ] || die "term needs a command, e.g.: capture.sh term -- ls --color"
     cmdline=""
     for a in "${ARGS[@]}"; do
-      case "$a" in *[!A-Za-z0-9_./:=,@%+-]*) q="'$(printf '%s' "$a" | sed "s/'/'\\\\''/g")'"; cmdline="$cmdline $q" ;;
-                   *) cmdline="$cmdline $a" ;; esac
+      case "$a" in
+        '') q="''"; cmdline="$cmdline $q" ;;
+        *[!A-Za-z0-9_./:=,@%+-]*) q="'$(printf '%s' "$a" | sed "s/'/'\\\\''/g")'"; cmdline="$cmdline $q" ;;
+        *) cmdline="$cmdline $a" ;;
+      esac
     done
     cmdline=${cmdline# }
     [ ${#ARGS[@]} -eq 1 ] && cmdline=${ARGS[0]}   # a single argument is a full shell command line
     printf '\033[1;32m%s\033[0m %s\n' "$PROMPT" "$cmdline" > "$tmpa"
+    # Always put __CAPTURE_EXIT on its own line (printf '\n...' after the command).
+    # Strip that marker line, and drop the blank separator line that appears when
+    # the command already ended with a newline — never delete the command's output.
     out=$(COLUMNS=$COLS LINES=40 TERM=xterm-256color FORCE_COLOR=1 CLICOLOR_FORCE=1 \
-          run_with_pty "stty cols $COLS 2>/dev/null; $cmdline; echo \"__CAPTURE_EXIT=\$?\"" 2>&1)
-    code=$(printf '%s\n' "$out" | tr -d '\r' | sed -n 's/.*__CAPTURE_EXIT=\([0-9]*\).*/\1/p' | tail -1)
-    printf '%s\n' "$out" | tr -d '\r' | grep -v '__CAPTURE_EXIT=' >> "$tmpa"
+          run_with_pty "stty cols $COLS 2>/dev/null; $cmdline; ec=\$?; printf '\\n__CAPTURE_EXIT=%s\\n' \"\$ec\"" 2>&1)
+    code=$(printf '%s\n' "$out" | tr -d '\r' | sed -n 's/^__CAPTURE_EXIT=\([0-9]*\)$/\1/p' | tail -1)
+    printf '%s\n' "$out" | tr -d '\r' | awk '
+      { buf[NR] = $0 }
+      END {
+        end = NR
+        if (end >= 1 && buf[end] ~ /^__CAPTURE_EXIT=[0-9]+$/) end--
+        if (end >= 1 && buf[end] == "") end--
+        for (i = 1; i <= end; i++) print buf[i]
+      }
+    ' >> "$tmpa"
     [ "$SHOWEXIT" = 1 ] && printf '\033[2m[exit %s]\033[0m\n' "${code:-?}" >> "$tmpa"
   fi
   render_ansi "$tmpa" "$png" || { rm -f "$tmpa"; exit 1; }
@@ -513,13 +527,14 @@ cmd_before_after() {
   [ "$FULLPAGE" = 1 ] && passthru+=(--full-page)
   [ "$SHOWEXIT" = 1 ] && passthru+=(--show-exit)
   wt=$(mktemp -d "${TMPDIR:-/tmp}/pr-before.XXXXXX")
-  git worktree add --detach -q "$wt" "$base" || die "git worktree add failed"
+  git worktree add --detach -q "$wt" "$base" || { rm -rf "$wt"; die "git worktree add failed"; }
   rel=$(pwd); rel=${rel#"$top"}; rel=${rel#/}
   warn "before: $base (worktree $wt)"
   ( cd "$wt/$rel" && "$SELF" "${passthru[@]}" --name "before-$n" "${rest[@]}" ) || { git worktree remove --force "$wt"; die "before capture failed"; }
   git worktree remove --force "$wt"
   if [ -n "$head" ]; then
-    wt2=$(mktemp -d "${TMPDIR:-/tmp}/pr-after.XXXXXX"); git worktree add --detach -q "$wt2" "$head" || die "worktree for $head failed"
+    wt2=$(mktemp -d "${TMPDIR:-/tmp}/pr-after.XXXXXX")
+    git worktree add --detach -q "$wt2" "$head" || { rm -rf "$wt2"; die "worktree for $head failed"; }
     warn "after: $head (worktree $wt2)"
     ( cd "$wt2/$rel" && "$SELF" "${passthru[@]}" --name "after-$n" "${rest[@]}" ); rc=$?
     git worktree remove --force "$wt2"; [ $rc -eq 0 ] || die "after capture failed"
@@ -537,8 +552,12 @@ EOS
     read -r aw ah <<EOS
 $(png_size "$a")
 EOS
-    mw=$bw; [ "$aw" -gt "$mw" ] && mw=$aw; mh=$bh; [ "$ah" -gt "$mh" ] && mh=$ah
-    for f in "$b" "$a"; do im "$f" -background none -gravity NorthWest -extent "${mw}x$mh" "$f"; done
+    if [ -n "$bw" ] && [ -n "$bh" ] && [ -n "$aw" ] && [ -n "$ah" ]; then
+      mw=$bw; [ "$aw" -gt "$mw" ] && mw=$aw; mh=$bh; [ "$ah" -gt "$mh" ] && mh=$ah
+      for f in "$b" "$a"; do im "$f" -background none -gravity NorthWest -extent "${mw}x$mh" "$f"; done
+    else
+      warn "could not read PNG dimensions; leaving before/after at their natural sizes"
+    fi
   fi
   warn "same settings used for both. Add red boxes per image with: capture.sh annotate FILE --box X,Y,W,H --label TEXT"
 }

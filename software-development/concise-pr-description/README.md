@@ -55,16 +55,16 @@ For a team repo, commit it to `.agents/skills/concise-pr-description/` and add a
 
 The skill triggers on requests like "open a PR", "write the PR description", or "this PR text is a wall of text". You can also call it explicitly: `/concise-pr-description` (Claude Code, Cursor), `$concise-pr-description` (Codex), or `@concise-pr-description` (OpenCode).
 
-You can run the scripts on your own:
+You can run the scripts on your own (from the target repo, using this skill's directory path):
 
 ```sh
-sh scripts/collect-pr-context.sh origin/main
-sh scripts/check-pr-body.sh pr-body.md      # exit 1 on any FAIL
+sh <skill-dir>/scripts/collect-pr-context.sh origin/main
+sh <skill-dir>/scripts/check-pr-body.sh pr-body.md      # exit 1 on any FAIL
 ```
 
 ## Screenshot tools (optional, per situation)
 
-`bash scripts/capture.sh doctor` lists what's installed and how to get what's missing. The usual set:
+`bash <skill-dir>/scripts/capture.sh doctor` lists what's installed and how to get what's missing. The usual set:
 
 | Situation | Install |
 |---|---|

@@ -57,12 +57,16 @@ incode { next }
     if (hl ~ /reproduce|try it|verify|steps/) steps = 1
     next
   }
-  if (line ~ /!\[[^]]*\]\([^)]+\)/ || tolower(line) ~ /<img /) images++
+  if (line ~ /URL_BEFORE|URL_AFTER/) {
+    report("FAIL", "line " NR ": screenshot placeholder URL (\"" substr(line, 1, 60) "\"); replace with a real image")
+  } else if (line ~ /!\[[^]]*\]\([^)]+\)/ || tolower(line) ~ /<img /) {
+    images++
+  }
   if (line ~ /^[ \t]*[-*] \[[ xX]\]/) report("FAIL", "line " NR ": checkbox list item; PR bodies here carry no checklists")
   if (line ~ /^[ \t]*[-*+] /) bul++
   if (line ~ /^[ \t]*[0-9]+\. / && steps) numbered++
   if (tolower(line) ~ /\|[ \t]*(\*\*)?before(\*\*)?[ \t]*\|[ \t]*(\*\*)?after/ || tolower(line) ~ /^\*\*(before|after)\*\*/) evidence = 1
-  if (line ~ /<!--|URL_BEFORE|URL_AFTER|\(URL\)|(^|[^A-Za-z])TBD([^A-Za-z]|$)/) report("WARN", "line " NR ": placeholder left in (\"" substr(line, 1, 60) "\")")
+  if (line ~ /<!--|\(URL\)|(^|[^A-Za-z])TBD([^A-Za-z]|$)/) report("WARN", "line " NR ": placeholder left in (\"" substr(line, 1, 60) "\")")
   l = tolower(line)
   if (l ~ /this (pr|pull request)/) report("WARN", "line " NR ": \"this PR\" phrasing; just say what happens")
   if (l ~ /comprehensive|robust|seamless|leverag|streamlin|in summary|overall,|enhance/) report("WARN", "line " NR ": filler word (" line ")")

@@ -17,21 +17,21 @@ Screenshots are the core of this PR style. ThePrimeagen's PRs open with a two-se
 
 ## Decision table
 
-| What changed | Command (from the repo root) | Tools, best first |
+| What changed | Command (from the repo root; prefix with `<skill-dir>/`) | Tools, best first |
 |---|---|---|
-| CLI output, error text, exit codes | `scripts/capture.sh before-after --base origin/main -- term -- <cmd>` | freeze + rsvg-convert, then aha + headless Chrome, then ImageMagick (no color) |
-| Interactive TUI (keys, menus, vim, fzf) | write a `.tape`, then `scripts/capture.sh tape demo.tape` | vhs (needs ttyd + ffmpeg) |
-| Web page or component | `scripts/capture.sh web http://localhost:3000/x --selector '#card'` | Playwright, then headless Chrome `--screenshot` |
-| Desktop window on Linux Wayland (Hyprland/Omarchy, sway) | `scripts/capture.sh window --title "<title>"` | grim with geometry from hyprctl/swaymsg; generic Wayland: grim + slurp |
-| Desktop window on Linux X11 | `scripts/capture.sh window --title "<title>"` | xdotool to find the window, then maim / import / scrot |
-| Desktop window on macOS | `scripts/capture.sh window --title "<app or title>"` | `screencapture -l <CGWindowID>`; `-w` (click) as a fallback |
-| Desktop window on Windows | `pwsh -File scripts/capture.ps1 -Mode window -Title "<title>" -Out <png>` | System.Drawing CopyFromScreen (DPI-aware) |
-| GUI app in CI / no display | `xvfb-run -a -s '-screen 0 1280x800x24' scripts/capture.sh window --title X`; Wayland: headless sway (see below) | Xvfb; sway or cage with `WLR_BACKENDS=headless` |
-| Android / iOS | `scripts/capture.sh mobile android` / `mobile ios` | `adb exec-out screencap -p`, `xcrun simctl io booted screenshot` |
+| CLI output, error text, exit codes | `<skill-dir>/scripts/capture.sh before-after --base origin/main -- term -- <cmd>` | freeze + rsvg-convert, then aha + headless Chrome, then ImageMagick (no color) |
+| Interactive TUI (keys, menus, vim, fzf) | write a `.tape`, then `<skill-dir>/scripts/capture.sh tape demo.tape` | vhs (needs ttyd + ffmpeg) |
+| Web page or component | two shots: start each build, then `<skill-dir>/scripts/capture.sh web URL --selector '#card' --name before-N` / `--name after-N` (not `before-after`) | Playwright, then headless Chrome `--screenshot` |
+| Desktop window on Linux Wayland (Hyprland/Omarchy, sway) | `<skill-dir>/scripts/capture.sh window --title "<title>"` | grim with geometry from hyprctl/swaymsg; generic Wayland: grim + slurp |
+| Desktop window on Linux X11 | `<skill-dir>/scripts/capture.sh window --title "<title>"` | xdotool to find the window, then maim / import / scrot |
+| Desktop window on macOS | `<skill-dir>/scripts/capture.sh window --title "<app or title>"` | `screencapture -l <CGWindowID>`; `-w` (click) as a fallback |
+| Desktop window on Windows | `pwsh -File <skill-dir>/scripts/capture.ps1 -Mode window -Title "<title>" -Out <png>` | System.Drawing CopyFromScreen (DPI-aware) |
+| GUI app in CI / no display | `xvfb-run -a -s '-screen 0 1280x800x24' <skill-dir>/scripts/capture.sh window --title X`; Wayland: headless sway (see below) | Xvfb; sway or cage with `WLR_BACKENDS=headless` |
+| Android / iOS | `<skill-dir>/scripts/capture.sh mobile android` / `mobile ios` | `adb exec-out screencap -p`, `xcrun simctl io booted screenshot` |
 | API, backend, logs, tests, performance numbers | render the request/response or test output through `term` | same as CLI |
 | Nothing visible (pure refactor, docs, dependency bump) | no screenshot; say "no behavior change" | none |
 
-Run `scripts/capture.sh doctor` first. It prints the OS, the display server, the tools it found, and install commands for what's missing.
+Run `<skill-dir>/scripts/capture.sh doctor` first. It prints the OS, the display server, the tools it found, and install commands for what's missing.
 
 ## The before/after discipline
 
@@ -82,6 +82,7 @@ Renderer notes from testing:
 - Animations are disabled, and the page uses a dark color scheme.
 - Without Playwright, it uses `chrome --headless=new --screenshot --window-size=W,H`. That captures the viewport only and can't wait for or clip to a selector, so use `--crop` instead.
 - For pages behind a login, start the dev server with a seeded test user, or use a Playwright script with `storageState`. Never paste real credentials into a capture command.
+- **Do not use `before-after` for a live web server.** That helper only changes the capture process's git worktree; it does not start, rebuild, or switch the server. Capture each side separately: run the base build, shoot `--name before-N`, rebuild on the feature branch, shoot `--name after-N` (same URL, viewport, and selector).
 
 ## Desktop windows
 

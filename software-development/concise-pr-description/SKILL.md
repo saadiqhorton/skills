@@ -65,11 +65,11 @@ Copy this checklist and tick it off as you go:
 
 ### 1. Gather the change
 
-Run the bundled script from the repo root. It prints the base branch, commits, diffstat, changed files, issue numbers it finds, and any PR already open for the branch:
+Run the bundled script from the repo root (use the skill directory path, not a relative `scripts/` under the target repo). It prints the base branch, commits, diffstat, changed files, issue numbers it finds, and any PR already open for the branch:
 
 ```sh
-sh scripts/collect-pr-context.sh            # base is detected
-sh scripts/collect-pr-context.sh origin/dev # or name the base
+sh <skill-dir>/scripts/collect-pr-context.sh            # base is detected
+sh <skill-dir>/scripts/collect-pr-context.sh origin/dev # or name the base
 ```
 
 If you can't run the script, use these commands instead:
@@ -123,13 +123,21 @@ Templates for each shape are in [assets/pr-template.md](assets/pr-template.md).
 
 Screenshots are required whenever the change has anything visible: a UI, a window, terminal output, an error message, an exit code, a log line, an API response, or a number that moved. A text description of a visual change is not a substitute. Skip screenshots only when nothing can be seen (a pure refactor, docs, a dependency bump), and then say "no behavior change".
 
-1. **Check the tools:** `bash scripts/capture.sh doctor` prints the OS, the display server, the tools it found, and install commands for anything missing.
-2. **Capture both sides with one command.** It runs the same capture on the base branch (in a temporary git worktree) and on your branch, and writes `.pr-assets/<branch>/before-N.png` and `after-N.png` at the same size:
+1. **Check the tools:** `bash <skill-dir>/scripts/capture.sh doctor` prints the OS, the display server, the tools it found, and install commands for anything missing.
+2. **Capture both sides with one command (CLI / tape).** It runs the same capture on the base branch (in a temporary git worktree) and on your branch, and writes `.pr-assets/<branch>/before-N.png` and `after-N.png` at the same size:
 
    ```sh
-   bash scripts/capture.sh before-after --base origin/main -- term -- 'bin/tool --flag'         # CLI output
-   bash scripts/capture.sh before-after --base origin/main -- tape demo.tape                   # interactive TUI (vhs)
-   bash scripts/capture.sh before-after --base origin/main -- web http://localhost:3000/x --selector '#card'
+   bash <skill-dir>/scripts/capture.sh before-after --base origin/main -- term -- 'bin/tool --flag'  # CLI output
+   bash <skill-dir>/scripts/capture.sh before-after --base origin/main -- tape demo.tape            # interactive TUI (vhs)
+   ```
+
+   **Web UI needs two captures.** `before-after` only switches the capture process's working tree; it does not start or rebuild a server. Point each shot at the build that matches that side (start the base build, shoot before, then start the feature build and shoot after):
+
+   ```sh
+   # with the base-branch server on :3000
+   bash <skill-dir>/scripts/capture.sh web http://localhost:3000/x --selector '#card' --name before-1
+   # with the feature-branch server on :3000 (rebuild/restart first)
+   bash <skill-dir>/scripts/capture.sh web http://localhost:3000/x --selector '#card' --name after-1
    ```
 
    For desktop windows, mobile, and anything else, follow the decision table in [references/screenshots.md](references/screenshots.md). It covers `capture.sh window` on Hyprland/sway/X11/macOS, `scripts/capture.ps1` on Windows, `xvfb-run` and headless sway in CI, `capture.sh mobile`, and rendering API, test, or benchmark output through `term`. If you have a computer-use tool, you can take the shots with it and save them under the same names.
@@ -137,12 +145,12 @@ Screenshots are required whenever the change has anything visible: a UI, a windo
 4. **Make the key text findable.** Crop to the window or element that matters. Draw a red box around the one or two lines that changed, and optionally add a short red caption:
 
    ```sh
-   bash scripts/capture.sh annotate .pr-assets/<branch>/before-1.png --box 30,110,165,42 --label "exits 1, no total"
+   bash <skill-dir>/scripts/capture.sh annotate .pr-assets/<branch>/before-1.png --box 30,110,165,42 --label "exits 1, no total"
    ```
 
    Keep text readable at the roughly 400 px width a table cell gives it: a terminal of 80–100 columns, `--scale 2`, and no empty space.
 5. **Give each extra entry point its own pair.** If the same fix covers several entry points, capture `before-2`/`after-2` and so on. They go under `## More cases`, each with a bold one-line label.
-6. **Generate the markdown:** `sh scripts/attach-images.sh` prints the `## Screenshots` table and any `## More cases` tables, plus the exact `gh ... --attach` command (gh 2.99 or later uploads the files). Without a new enough gh, `sh scripts/attach-images.sh branch --remote <your-fork>` uses ThePrimeagen's orphan `pr-assets` branch method. It's a dry run until you add `--push`, so ask the user before pushing.
+6. **Generate the markdown:** `sh <skill-dir>/scripts/attach-images.sh` prints the `## Screenshots` table and any `## More cases` tables, plus the exact `gh ... --attach` command (gh 2.99 or later uploads the files). Without a new enough gh, `sh <skill-dir>/scripts/attach-images.sh branch --remote <your-fork>` uses ThePrimeagen's orphan `pr-assets` branch method. It's a dry run until you add `--push`, so ask the user before pushing.
 
 Only as a last resort, when capture is truly impossible (for example, hardware you can't reach), leave `<!-- TODO: before screenshot of <what> -->` in the table and tell the user exactly which shot is missing. Never invent screenshots, output, or numbers.
 
@@ -175,7 +183,7 @@ A typical result is 100 to 250 words of prose, not counting tables and image lin
 Save the body to a file and run:
 
 ```sh
-sh scripts/check-pr-body.sh pr-body.md
+sh <skill-dir>/scripts/check-pr-body.sh pr-body.md
 ```
 
 Fix every `FAIL`. Fix each `WARN` too, unless you can say why it doesn't apply. A missing-screenshot WARN is only acceptable for docs, dependency, or chore PRs; run those with `--kind docs`, `--kind deps`, or `--kind chore`. Then check by eye:

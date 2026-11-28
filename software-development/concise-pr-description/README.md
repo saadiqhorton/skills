@@ -1,6 +1,6 @@
 # concise-pr-description
 
-An [Agent Skills](https://agentskills.io/specification) skill that makes coding agents write short before/after PR descriptions instead of walls of text: a plain-English title, a two-sentence opening (what breaks and why), Before/After screenshots or output, and numbered steps to reproduce.
+An [Agent Skills](https://agentskills.io/specification) skill that makes coding agents write short before/after PR descriptions instead of walls of text: a plain-English title, a two-sentence opening (what breaks and why), Before/After screenshots for visual changes or fenced code for terminal, log, API, and test output, and numbered steps to reproduce.
 
 The style is modeled on ThePrimeagen's automated Omarchy PRs (for example [omacom/omarchy#18790](https://github.com/omacom/omarchy/pull/18790)). This package is not affiliated with him and contains none of his code. His harness and prompts are not public.
 
@@ -14,7 +14,7 @@ concise-pr-description/
 │                                 annotate (red boxes/labels), auto, before-after (git worktree), doctor (bash)
 ├── scripts/capture.ps1           Windows window/screen/region capture (PowerShell 5.1 / 7)
 ├── scripts/attach-images.sh      prints the Screenshots / More cases tables; gh --attach or pr-assets branch
-├── scripts/check-pr-body.sh      lints a PR body: length, banned headings, checklists, emoji, screenshots
+├── scripts/check-pr-body.sh      lints a PR body: length, banned headings, checklists, emoji, evidence
 ├── references/style-guide.md     annotated real examples and the anti-pattern
 ├── references/screenshots.md     capturing and hosting Before/After images
 ├── assets/pr-template.md         fill-in templates: bug fix, feature, refactor, docs
@@ -54,6 +54,8 @@ For a team repo, commit it to `.agents/skills/concise-pr-description/` and add a
 ## Use
 
 The skill triggers on requests like "open a PR", "write the PR description", or "this PR text is a wall of text". You can also call it explicitly: `/concise-pr-description` (Claude Code, Cursor), `$concise-pr-description` (Codex), or `@concise-pr-description` (OpenCode).
+
+Screenshots are required for genuinely visual changes (UI, windows, TUIs, layout). Terminal output, log lines, exit codes, API responses, and test output go in fenced code blocks in Before/After, not screenshots.
 
 You can run the scripts on your own (from the target repo, using this skill's directory path):
 

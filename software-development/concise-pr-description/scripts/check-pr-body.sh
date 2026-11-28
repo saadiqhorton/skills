@@ -5,7 +5,9 @@
 # Usage: sh scripts/check-pr-body.sh FILE      (or: ... | sh scripts/check-pr-body.sh -)
 #   --no-evidence   docs / dependency / chore PR: skip the evidence and screenshot checks
 #   --kind KIND     docs/deps/chore omit evidence, feature allows After only,
-#                   perf accepts a Before/After comparison without screenshots
+#                   perf accepts a Before/After comparison without screenshots.
+#                   Fenced code in Before/After (terminal, logs, API, tests) also
+#                   counts as evidence; screenshots are only required for visual changes.
 # Exit: 0 when there are no FAILs (WARNs allowed), 1 when there is any FAIL, 2 on bad usage.
 
 set -u
@@ -54,9 +56,9 @@ function words(s,   n, t) { t = s; gsub(/!\[[^]]*\]\([^)]*\)/, "", t); gsub(/\([
 function report(level, msg) { print level ": " msg; if (level == "FAIL") fails++; if (level == "WARN") warns++ }
 function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
 function present(s) { return s != "" && tolower(s) !~ /^(_missing_|tbd|[-:]+)$/ && s !~ /^<!--/ }
-BEGIN { images = 0; missingbefore = 0; missingafter = 0; comparison = 0; beforecol = 0; aftercol = 0; tryit = 0; steps_seen = 0; screensec = 0; fails = 0; warns = 0; incode = 0; seenhead = 0; open = ""; openwords = 0; prose = 0; evidence = 0; steps = 0; numbered = 0; sec = ""; bul = 0
+BEGIN { images = 0; missingbefore = 0; missingafter = 0; comparison = 0; codeev = 0; beforecol = 0; aftercol = 0; tryit = 0; steps_seen = 0; screensec = 0; fails = 0; warns = 0; incode = 0; seenhead = 0; open = ""; openwords = 0; prose = 0; evidence = 0; steps = 0; numbered = 0; sec = ""; bul = 0
   banned = "^(summary|overview|changes|changes made|what changed|motivation|background|context|impact|testing|test plan|tests performed|notes|description|tl;dr|checklist)$" }
-/^```/ { incode = !incode; if (sec ~ /before|after|screenshot|evidence/) evidence = 1; next }
+/^```/ { incode = !incode; if (sec ~ /before|after|screenshot|evidence/) { evidence = 1; codeev = 1 } next }
 incode { next }
 {
   line = $0
@@ -97,7 +99,7 @@ incode { next }
       if (has_before && !has_after) missingafter++
       if (has_after && !has_before) missingbefore++
       if (has_before || has_after) evidence = 1
-      if (has_before && has_after && sec ~ /before|after|output|evidence/) comparison = 1
+      if (has_before && has_after && sec ~ /before|after|output|evidence|screenshot|more cases/) comparison = 1
     }
   }
   if (tolower(line) ~ /^\*\*(before|after)\*\*/ || (images && sec ~ /screenshot|more cases/)) evidence = 1
@@ -122,10 +124,10 @@ END {
   if (prose > 400) report("FAIL", "about " prose " words of prose; cut to 250 or fewer")
   else if (prose > 250) report("WARN", "about " prose " words of prose; aim for 100-250")
   if (!evidence && !noev) report("WARN", "no Before/After evidence (screenshots, output, or a Before|After table); use --no-evidence for docs/deps/chores")
-  if (!images && !comparison && !noev && kind != "performance") report("WARN", "no screenshots: capture Before/After PNGs (scripts/capture.sh) whenever anything is visible, including terminal output; --no-evidence only for docs/deps/chores")
+  if (!images && !comparison && !codeev && !noev && kind != "performance") report("WARN", "no screenshots or fenced Before/After output; capture PNGs for visual changes (UI, windows, TUIs, layout), or put terminal, log, API, or test output in fenced code blocks; --no-evidence only for docs/deps/chores")
   if (missingafter && !noev) report("WARN", "incomplete evidence row: missing After")
   if (missingbefore && !noev && kind != "feature" && !tryit) report("WARN", "incomplete evidence row: missing Before")
-  if (screensec && !images) report("WARN", "## Screenshots section has no images")
+  if (screensec && !images && !codeev && !comparison) report("WARN", "## Screenshots section has no images or fenced output")
   if (evidence && !steps_seen && !noev) report("WARN", "no Reproduce / Try it / Verify steps")
   if (steps_seen && numbered == 0) report("WARN", "steps section has no numbered list")
   if (emoji != "") report("FAIL", "emoji on line(s) " emoji)

@@ -5,6 +5,11 @@ All notable changes to this collection of skills are documented here. The format
 ## [Unreleased]
 
 ### Changed
+- **`concise-pr-description` v1.2.0** — slim `SKILL.md`; screenshots required only for visual changes
+  - Terminal output, log lines, exit codes, API responses, and test output may be fenced code blocks in Before/After
+  - Capture, annotate, and attach detail moved into `references/screenshots.md`
+  - Shorter skill `description`; ThePrimeagen credit is one line; dropped the 548-image / 101-PR stats notes
+  - `check-pr-body.sh` no longer warns that a Before/After with fenced code is missing screenshots
 - **Install method** — switched from custom `install.sh` to the open [`skills`](https://github.com/vercel-labs/skills) CLI
   - `npx skills add saadiqhorton/skills@<skill>` installs a single skill without cloning the repo
   - Documents install scope: project-local is the default (no flag); use `-g` / `--global` for user-level installs

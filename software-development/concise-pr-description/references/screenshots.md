@@ -1,8 +1,16 @@
 # Before/After screenshots: capture, mark up, attach
 
-Screenshots are the core of this PR style. ThePrimeagen's PRs open with a two-sentence story and go straight to a `| Before | After |` table of real screenshots. In [#18822](https://github.com/omacom/omarchy/pull/18822), for example, the screenshots are cropped terminal windows with red boxes around the key lines and short red captions. This file covers how to get screenshots like that in any situation.
+For visual changes, screenshots are the evidence. In [#18822](https://github.com/omacom/omarchy/pull/18822), for example, they are cropped terminal windows with red boxes around the key lines and short red captions. This file covers how to capture, mark up, and attach shots like that.
+
+## When to screenshot vs paste text
+
+- **Required screenshots:** a UI, a window, a TUI, or a layout change. A text description of a visual change is not a substitute.
+- **Fenced code, not screenshots:** terminal output, log lines, exit codes, API responses, and test output. Put the literal before and after text in fenced code blocks under Before/After, so reviewers can copy, search, and diff it. `capture.sh term` is optional if you still want a cropped terminal-window shot.
+- **Neither:** a pure refactor, docs, or a dependency bump. Say "no behavior change", and run `check-pr-body.sh --kind docs` (or `deps`, `chore`).
+- Never invent screenshots, output, or numbers. Only as a last resort, when capture is truly impossible (for example, hardware you can't reach), leave `<!-- TODO: before screenshot of <what> -->` in the table and tell the user exactly which shot is missing.
 
 ## Contents
+- When to screenshot vs paste text
 - Decision table
 - The before/after discipline
 - Terminal and CLI output
@@ -19,7 +27,7 @@ Screenshots are the core of this PR style. ThePrimeagen's PRs open with a two-se
 
 | What changed | Command (from the repo root; prefix with `<skill-dir>/`) | Tools, best first |
 |---|---|---|
-| CLI output, error text, exit codes | `<skill-dir>/scripts/capture.sh before-after --base origin/main -- term -- <cmd>` | freeze + rsvg-convert, then aha + headless Chrome, then ImageMagick (no color) |
+| CLI output, error text, exit codes | Prefer fenced code blocks in Before/After. Optional shot: `<skill-dir>/scripts/capture.sh before-after --base origin/main -- term -- <cmd>` | freeze + rsvg-convert, then aha + headless Chrome, then ImageMagick (no color) |
 | Interactive TUI (keys, menus, vim, fzf) | write a `.tape`, then `<skill-dir>/scripts/capture.sh tape demo.tape` | vhs (needs ttyd + ffmpeg) |
 | Web page or component | two shots: start each build, then `<skill-dir>/scripts/capture.sh web URL --selector '#card' --name before-N` / `--name after-N` (not `before-after`) | Playwright, then headless Chrome `--screenshot` |
 | Desktop window on Linux Wayland (Hyprland/Omarchy, sway) | `<skill-dir>/scripts/capture.sh window --title "<title>"` | grim with geometry from hyprctl/swaymsg; generic Wayland: grim + slurp |
@@ -28,7 +36,7 @@ Screenshots are the core of this PR style. ThePrimeagen's PRs open with a two-se
 | Desktop window on Windows | `pwsh -File <skill-dir>/scripts/capture.ps1 -Mode window -Title "<title>" -Out <png>` | System.Drawing CopyFromScreen (DPI-aware) |
 | GUI app in CI / no display | `xvfb-run -a -s '-screen 0 1280x800x24' <skill-dir>/scripts/capture.sh window --title X`; Wayland: headless sway (see below) | Xvfb; sway or cage with `WLR_BACKENDS=headless` |
 | Android / iOS | `<skill-dir>/scripts/capture.sh mobile android` / `mobile ios` | `adb exec-out screencap -p`, `xcrun simctl io booted screenshot` |
-| API, backend, logs, tests, performance numbers | render the request/response or test output through `term` | same as CLI |
+| API, backend, logs, tests, performance numbers | Prefer fenced code blocks in Before/After. Optional shot: render the output through `term` | same as CLI |
 | Nothing visible (pure refactor, docs, dependency bump) | no screenshot; say "no behavior change" | none |
 
 Run `<skill-dir>/scripts/capture.sh doctor` first. It prints the OS, the display server, the tools it found, and install commands for what's missing.
@@ -43,11 +51,14 @@ Run `<skill-dir>/scripts/capture.sh doctor` first. It prints the OS, the display
 2. **Before comes from the base branch,** not from your branch with the fix reverted by hand. After comes from the final commit. Uncommitted changes are included in "after", and the script warns about them.
 3. **Rebuild when the project needs it.** If the base needs a build step, run it in the capture command, e.g. `-- term -- 'make -s && ./bin/app --flag'`.
 4. **Desktop apps:** when you can't run two builds side by side, capture "before" while on the base branch (`git switch main`, or `git stash` then switch), switch back, rebuild, and capture "after" with the same window size. Use `--name before-1` and `--name after-1` explicitly, and pass the same absolute `--out /absolute/path/repo/.pr-assets/my-fix` from both checkouts. Then run `scripts/attach-images.sh --dir /absolute/path/repo/.pr-assets/my-fix` from the PR checkout. A relative path resolves under each checkout and may refer to two different folders.
-5. **One table per case.** The main case goes under `## Screenshots`. Each extra entry point the same fix covers gets its own pair (`before-2`/`after-2`, and so on) under `## More cases`, with a bold one-line label. The attach script lays this out for you.
+5. **Look at every image before using it.** It must actually show the state the opening describes, the before shot must show the bug, and no secrets may be visible.
+6. **One table per case.** The main case goes under `## Screenshots`. Each extra entry point the same fix covers gets its own pair (`before-2`/`after-2`, and so on) under `## More cases`, with a bold one-line label. The attach script lays this out for you.
 
 Images land in `.pr-assets/<branch-key>/`. The key is shared by capture and attach and distinguishes branch names that normalize to the same text. Manual captures across branch checkouts should use an explicit shared `--out` as described above. `capture.sh` adds `.pr-assets/` to `.git/info/exclude`, so they never get committed by accident.
 
 ## Terminal and CLI output
+
+Prefer pasting the real output in fenced code blocks in the PR body. Use the commands below only when you want a terminal-window screenshot.
 
 `capture.sh term -- <cmd>` runs the command in a pseudo-terminal, so programs keep their colors. It also sets `FORCE_COLOR` and `CLICOLOR_FORCE`, and fixes the width with `--cols` (default 100). It prints the prompt and command line, then the real output, and with `--show-exit` it adds `[exit N]`.
 
@@ -127,10 +138,8 @@ If your tool can't save files, use `capture.sh window` or `capture.sh screen` fr
 
 ## Everything else
 
-- **API or backend:** run the real request through `term`, e.g. `-- term -- 'curl -s localhost:8080/api/total | jq .'`, so reviewers see the response before and after.
-- **Tests:** `-- term -- 'go test ./pkg/... -run TestTotal'` shows the failing line before and the passing line after.
-- **Logs:** `-- term -- 'grep -n ERROR app.log | tail -5'`.
-- **Performance:** run the benchmark through `term`. To show a chart, render it in a small HTML page and capture it with `capture.sh web file://$PWD/chart.html`. Either way, show the same metric before and after, with units.
+- **API or backend, tests, logs:** paste the real request, response, failing/passing lines, or log excerpt in fenced Before/After code blocks. If you still want a shot, run the same command through `term`, e.g. `-- term -- 'curl -s localhost:8080/api/total | jq .'`.
+- **Performance:** paste the same metric before and after, with units. To show a chart, render it in a small HTML page and capture it with `capture.sh web file://$PWD/chart.html`.
 - **No visual at all** (pure refactor, docs, CI config, dependency bump): skip screenshots, say "no behavior change", and run `check-pr-body.sh --kind docs` (or `deps`, `chore`).
 
 ## Marking up: crop, red boxes, labels, readability
@@ -165,7 +174,6 @@ scripts/capture.sh annotate .pr-assets/fix-x/before-1.png \
 | **Committed docs assets** | Only if the project already keeps screenshots in the repo (e.g. `docs/images/`) | no | Permanent in history. Avoid for one-off PR shots |
 
 Notes:
-- All 548 images linked from ThePrimeagen's 101 Omarchy PRs use the form `github.com/ThePrimeagen/omarchy/blob/pr-assets/<id>/before-N.png?raw=true`. His fork has 102 `pr-assets/<id>` branches; the 8 sampled are each a single parentless commit titled "Screenshots for <id>".
 - Branch mode is a dry run until you pass `--push`. Ask the user before pushing anything.
 - Keep the assets branch until the PR is merged and closed. Deleting it breaks the images.
 - In gh mode, keep `pr-body.md` in the repo root so the `.pr-assets/...` paths in it resolve. gh resolves paths in `--body-file` relative to the file's directory.

@@ -1,19 +1,19 @@
 ---
 name: concise-pr-description
-description: Writes short, scannable pull request descriptions in a before/after shape instead of walls of text - a plain-English title, a two-sentence opening (what broke and why), real Before/After screenshots, and numbered steps to reproduce. Bundles scripts that capture screenshots of terminal output, TUIs, web pages, desktop windows (Wayland, X11, macOS, Windows), headless CI and mobile, mark them with red boxes, and attach them via gh --attach or a pr-assets branch. Use when opening, writing, drafting, rewriting, or reviewing a PR, pull request, merge request, or PR description/body, when running gh pr create or gh pr edit, when a PR needs before/after screenshots, or when the user says the PR text is too long, AI-sounding, or a wall of text.
+description: Writes short, scannable pull request descriptions in a before/after shape instead of walls of text. Use when opening, writing, drafting, rewriting, or reviewing a PR, pull request, merge request, or PR description/body, when running gh pr create or gh pr edit, when a PR needs before/after screenshots, or when the user says the PR text is too long, AI-sounding, or a wall of text.
 license: MIT
 compatibility: Needs git and a POSIX shell (bash for capture.sh). Optional - gh 2.99+ (image upload), freeze + rsvg-convert or aha + Chrome (terminal shots), Playwright or Chrome (web), grim/maim/screencapture/PowerShell (windows), ImageMagick (boxes, labels).
 metadata:
   author: Saadiq Horton
-  version: "1.1.0"
+  version: "1.2.0"
   style-source: "Modeled on ThePrimeagen's automated Omarchy PRs (github.com/omacom/omarchy, Nov 2026). Not affiliated."
 ---
 
 # Concise PR description
 
-Write a PR description a reviewer understands in about 20 seconds: what was wrong, proof it is fixed, and how to see it yourself. The shape comes from ThePrimeagen's automated Omarchy PRs, which he describes as "two lines of, hey, this is what happens", a screenshot of "what was, what will be", and "a simple set of reproduction steps" because "LLMs love making walls of text".
+Write a PR description a reviewer understands in about 20 seconds: what was wrong, proof it is fixed, and how to see it yourself. The shape is modeled on ThePrimeagen's automated Omarchy PRs.
 
-The default shape (bug fix). The screenshots are the evidence, so they are not optional when anything is visible:
+The default shape (bug fix). Use screenshots for visual changes, or fenced code blocks for terminal, log, API, or test output:
 
 ```markdown
 <1-2 sentences: what the user does, what goes wrong, with the real output in backticks.>
@@ -23,7 +23,7 @@ The default shape (bug fix). The screenshots are the evidence, so they are not o
 
 | Before | After |
 |---|---|
-| <before image or output> | <after image or output> |
+| <before image or fenced output> | <after image or fenced output> |
 
 ## Reproduce
 
@@ -54,7 +54,7 @@ Copy this checklist and tick it off as you go:
 - [ ] 3. Pick the shape
 - [ ] 4. Write the title
 - [ ] 5. Write the opening
-- [ ] 6. Capture Before/After screenshots (required when anything is visible)
+- [ ] 6. Capture Before/After evidence (screenshots for visual changes; code blocks for text)
 - [ ] 7. Write the steps
 - [ ] 8. Add optional sections only if earned
 - [ ] 9. Run the self-check and fix every FAIL
@@ -72,18 +72,7 @@ sh <skill-dir>/scripts/collect-pr-context.sh            # base is detected
 sh <skill-dir>/scripts/collect-pr-context.sh origin/dev # or name the base
 ```
 
-If you can't run the script, use these commands instead:
-
-```sh
-base=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null \
-  || git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's@^origin/@@' \
-  || echo main)
-git log --reverse --format='%h %s%n%b' "origin/$base..HEAD"
-git diff --stat "origin/$base...HEAD"
-git diff "origin/$base...HEAD"
-```
-
-Read the actual diff, not only the commit subjects. If the conversation already explains the bug (an issue, an error log, a user report), use it.
+If you can't run the script, use `git log --reverse --format='%h %s%n%b' origin/<base>..HEAD` and `git diff --stat` / `git diff` against that base (or `gh pr view --json baseRefName` to find it). Read the actual diff, not only the commit subjects. If the conversation already explains the bug (an issue, an error log, a user report), use it.
 
 ### 2. State before and after
 
@@ -98,7 +87,7 @@ If you can't fill them in, you don't understand the change yet. Read more code, 
 
 | Change | Opening says | Evidence | Steps heading |
 |---|---|---|---|
-| Bug fix (default) | symptom, then cause | Before/After | `## Reproduce` |
+| Bug fix (default) | symptom, then cause | Before/After (screenshot if visual; fenced output if text) | `## Reproduce` |
 | New feature or behavior | what you can do now that you couldn't, and where it lives | Before/After (or After only if nothing existed) | `## Try it` |
 | Refactor, perf, internal | why it was worth doing; "no behavior change" if true | Before/After of code, timings, or output | `## Verify` (the command that proves it) |
 | Docs, typo, dependency bump | one or two sentences | none | none |
@@ -119,42 +108,19 @@ Templates for each shape are in [assets/pr-template.md](assets/pr-template.md).
 - At most 3 sentences and about 70 words. Name real files, commands, and values. Don't write "various", "some issues", or "improves".
 - Don't write "This PR..." or restate the title.
 
-### 6. Capture Before/After screenshots
+### 6. Capture Before/After evidence
 
-Screenshots are required whenever the change has anything visible: a UI, a window, terminal output, an error message, an exit code, a log line, an API response, or a number that moved. A text description of a visual change is not a substitute. Skip screenshots only when nothing can be seen (a pure refactor, docs, a dependency bump), and then say "no behavior change".
+Screenshots are required for genuinely visual changes (UI, windows, TUIs, layout). Terminal output, log lines, exit codes, API responses, and test output go in fenced code blocks in Before/After, where they stay copyable and searchable. Skip both only when nothing can be seen (a pure refactor, docs, a dependency bump), and then say "no behavior change".
 
-1. **Check the tools:** `bash <skill-dir>/scripts/capture.sh doctor` prints the OS, the display server, the tools it found, and install commands for anything missing.
-2. **Capture both sides with one command (CLI / tape).** It runs the same capture on the base branch (in a temporary git worktree) and on your branch, and writes `.pr-assets/<branch>/before-N.png` and `after-N.png` at the same size:
+For screenshots, start with `bash <skill-dir>/scripts/capture.sh doctor`. Then capture both sides with one command when you can:
 
-   ```sh
-   bash <skill-dir>/scripts/capture.sh before-after --base origin/main -- term -- 'bin/tool --flag'  # CLI output
-   bash <skill-dir>/scripts/capture.sh before-after --base origin/main -- tape demo.tape            # interactive TUI (vhs)
-   ```
+```sh
+bash <skill-dir>/scripts/capture.sh before-after --base origin/main -- term -- 'bin/tool --flag'
+```
 
-   **Web UI needs two captures.** `before-after` only switches the capture process's working tree; it does not start or rebuild a server. Point each shot at the build that matches that side (start the base build, shoot before, then start the feature build and shoot after):
+Look at every image before using it: it must show the state the opening describes, the before shot must show the bug, and no secrets may be visible. Crop to the window or element, and box the key line with `capture.sh annotate`. Commands, web two-capture (do not use `before-after` for a live server), desktop, mobile, markup, and attach steps are in [references/screenshots.md](references/screenshots.md).
 
-   ```sh
-   # with the base-branch server on :3000
-   bash <skill-dir>/scripts/capture.sh web http://localhost:3000/x --selector '#card' --name before-1 --out /absolute/path/to/repo/.pr-assets/my-fix
-   # with the feature-branch server on :3000 (rebuild/restart first)
-   bash <skill-dir>/scripts/capture.sh web http://localhost:3000/x --selector '#card' --name after-1 --out /absolute/path/to/repo/.pr-assets/my-fix
-   ```
-
-   Keep the same absolute `--out` directory when capturing from different checkouts. Attach from the PR checkout with `bash <skill-dir>/scripts/attach-images.sh --dir /absolute/path/to/repo/.pr-assets/my-fix`. Use the same shared output directory and attach command for manual desktop captures.
-
-   For desktop windows, mobile, and anything else, follow the decision table in [references/screenshots.md](references/screenshots.md). It covers `capture.sh window` on Hyprland/sway/X11/macOS, `scripts/capture.ps1` on Windows, `xvfb-run` and headless sway in CI, `capture.sh mobile`, and rendering API, test, or benchmark output through `term`. If you have a computer-use tool, you can take the shots with it and save them under the same names.
-3. **Look at every image before using it.** It must actually show the state the opening describes, the before shot must show the bug, and no secrets may be visible.
-4. **Make the key text findable.** Crop to the window or element that matters. Draw a red box around the one or two lines that changed, and optionally add a short red caption:
-
-   ```sh
-   bash <skill-dir>/scripts/capture.sh annotate .pr-assets/<branch>/before-1.png --box 30,110,165,42 --label "exits 1, no total"
-   ```
-
-   Keep text readable at the roughly 400 px width a table cell gives it: a terminal of 80–100 columns, `--scale 2`, and no empty space.
-5. **Give each extra entry point its own pair.** If the same fix covers several entry points, capture `before-2`/`after-2` and so on. They go under `## More cases`, each with a bold one-line label.
-6. **Generate the markdown:** `sh <skill-dir>/scripts/attach-images.sh` prints the `## Screenshots` table and any `## More cases` tables, plus the exact `gh ... --attach` command (gh 2.99 or later uploads the files). Without a new enough gh, `sh <skill-dir>/scripts/attach-images.sh branch --remote <your-fork>` uses ThePrimeagen's orphan `pr-assets` branch method. It's a dry run until you add `--push`, so ask the user before pushing.
-
-Only as a last resort, when capture is truly impossible (for example, hardware you can't reach), leave `<!-- TODO: before screenshot of <what> -->` in the table and tell the user exactly which shot is missing. Never invent screenshots, output, or numbers.
+Only as a last resort, when capture is truly impossible, leave `<!-- TODO: before screenshot of <what> -->` in the table and tell the user which shot is missing. Never invent screenshots, output, or numbers.
 
 ### 7. Write the steps
 
@@ -188,7 +154,7 @@ Save the body to a file and run:
 sh <skill-dir>/scripts/check-pr-body.sh pr-body.md
 ```
 
-Fix every `FAIL`. Fix each `WARN` too, unless you can say why it doesn't apply. A missing-screenshot WARN is only acceptable for docs, dependency, or chore PRs; run those with `--kind docs`, `--kind deps`, or `--kind chore`. Then check by eye:
+Fix every `FAIL`. Fix each `WARN` too, unless you can say why it doesn't apply. A missing-screenshot WARN should not fire when Before/After uses fenced code for text output. For docs, dependency, or chore PRs, run with `--kind docs`, `--kind deps`, or `--kind chore`. Then check by eye:
 
 - Can a reviewer tell what was broken from the first two sentences alone?
 - Does every claim about behavior have evidence or a step that shows it?
@@ -196,7 +162,7 @@ Fix every `FAIL`. Fix each `WARN` too, unless you can say why it doesn't apply. 
 
 ### 10. Deliver
 
-- Show the user the title, the body, and the screenshots.
+- Show the user the title, the body, and the screenshots or fenced output.
 - Open or edit the PR only when the user asked you to. Save the body as `pr-body.md` in the repo root, so its `.pr-assets/...` image paths resolve, then:
   - `gh pr create --title "<title>" --body-file pr-body.md --attach .pr-assets/<branch>/before-1.png --attach .pr-assets/<branch>/after-1.png [--draft]`
   - `gh pr edit <number> --body-file pr-body.md --attach ...` for an existing PR.

@@ -36,7 +36,7 @@ See [`CATEGORIES.md`](./CATEGORIES.md) for the rationale behind each category an
 | Skill | Version | Source | Purpose |
 |---|---|---|---|
 | [`production-python-code/`](./software-development/production-python-code) | v1.0.0 | Self-authored; verified against authoritative sources (Real Python, OWASP, Python docs) on 2026-02-03 | Writes, reviews, and refactors production-grade Python across eight design principles (cohesion/SRP, encapsulation, loose coupling, extensibility, portability, defensibility, testability, simplicity) with runnable bad→good examples for each. |
-| [`concise-pr-description/`](./software-development/concise-pr-description) | v1.1.0 | Self-authored; modeled on ThePrimeagen's automated Omarchy PRs (Nov 2026) and his video *"No AI Slop Manifesto"* | Writes short pull request descriptions in a before/after shape (plain title, two-line opening, Before/After screenshots, numbered repro steps) instead of walls of text. Bundles scripts that capture terminal, web, desktop-window and mobile screenshots, mark them with red boxes, attach them with `gh --attach`, and lint the PR body. |
+| [`concise-pr-description/`](./software-development/concise-pr-description) | v1.2.0 | Self-authored; modeled on ThePrimeagen's automated Omarchy PRs (Nov 2026) and his video *"No AI Slop Manifesto"* | Writes short pull request descriptions in a before/after shape (plain title, two-line opening, Before/After screenshots or fenced output, numbered repro steps) instead of walls of text. Bundles scripts that capture visual screenshots, mark them with red boxes, attach them with `gh --attach`, and lint the PR body. |
 
 ## Install
 

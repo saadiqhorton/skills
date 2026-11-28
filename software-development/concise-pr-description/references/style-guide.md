@@ -20,7 +20,7 @@ Between Nov 13 and Nov 19, 2026, 92 of his PRs on [omacom/omarchy](https://githu
 | Title | Imperative, names the behavior after the fix | "Exit 1 when a command that needs an argument is run without one" |
 | Opening, sentence 1 | User action, then the wrong result, with the concrete value | "...prints its usage and exits 0, so a script reads it as success when nothing was sent." |
 | Opening, sentence 2 | File and mechanism | "The dispatcher in `bin/omarchy` shows the command's help in place of running it and returns 0..." |
-| `## Screenshots` | One Before/After table | before-9.png and after-9.png |
+| `## Screenshots` | One Before/After table (images if visual; fenced code if text) | before-9.png and after-9.png |
 | `## Reproduce` | Numbered steps with exact keys, ending on the wrong observation | "3. The usage ... prints, followed by `EXIT:0`." |
 | `## More cases` | Bold label plus another table | "**`omarchy font set` with no font name**" |
 | `## Related` | `#N` plus a few words on why | "#16944 makes the dispatcher refuse a mistyped subcommand..." |
@@ -78,3 +78,4 @@ It has a heading for every topic, a changelog of the diff, checkboxes that prove
 4. Turn "improves reliability" into the concrete observable, such as "exits 1 instead of 0".
 5. Move test internals into the commit message.
 6. End when the facts end. No recap.
+7. Don't screenshot plain text. Paste terminal output, logs, exit codes, API responses, and test output in fenced code blocks.

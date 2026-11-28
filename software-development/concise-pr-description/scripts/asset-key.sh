@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Shared default asset folder key. Source this file and call asset_key.
 asset_key() {
   ak_ref=$(git symbolic-ref -q HEAD 2>/dev/null || true)

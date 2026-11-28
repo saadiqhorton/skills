@@ -49,8 +49,13 @@
 # re-run under bash when started as `sh capture.sh`
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -u
+CAPTURE_TMPDIR=""
+cleanup_capture() { [ -z "$CAPTURE_TMPDIR" ] || rm -rf "$CAPTURE_TMPDIR"; }
+trap cleanup_capture EXIT
+trap 'exit 130' HUP INT TERM
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 SELF="$SCRIPT_DIR/$(basename "$0")"
+. "$SCRIPT_DIR/asset-key.sh"
 
 # ---------- helpers ----------
 die()  { printf 'capture.sh: error: %s\n' "$*" >&2; exit 1; }
@@ -66,7 +71,8 @@ esac
 if [ "$OSK" = linux ] && grep -qi microsoft /proc/version 2>/dev/null; then OSK=wsl; fi
 
 display_server() {
-  if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then echo hyprland
+  if [ "$OSK" = wsl ]; then echo windows
+  elif [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then echo hyprland
   elif [ -n "${SWAYSOCK:-}" ]; then echo sway
   elif [ -n "${WAYLAND_DISPLAY:-}" ]; then echo wayland
   elif [ -n "${DISPLAY:-}" ]; then echo x11
@@ -105,12 +111,6 @@ hint() {
     xvfb)   echo "  Headless X11: apt install xvfb  then: xvfb-run -s '-screen 0 1280x800x24' <cmd>" ;;
     adb)    echo "  Android: install platform-tools (adb)" ;;
   esac
-}
-
-branch_slug() {
-  b=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo nogit)
-  [ "$b" = HEAD ] && b=$(git rev-parse --short HEAD 2>/dev/null || echo detached)
-  printf '%s' "$b" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//'
 }
 
 next_index() {  # next N where none of before-N/after-N/shot-N exists
@@ -158,16 +158,18 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$CMD" ] || { usage; exit 2; }
 
-[ -n "$OUT" ] || OUT=".pr-assets/$(branch_slug)"
+[ -n "$OUT" ] || OUT=".pr-assets/$(asset_key)"
 
-out_file() {  # -> path of the PNG to write
+out_file() {  # prepare a private capture path and its final destination
   mkdir -p "$OUT" || die "cannot create $OUT"
   # keep screenshots out of commits without touching tracked files
   gd=$(git rev-parse --git-common-dir 2>/dev/null || true)
   if [ -n "$gd" ] && [ -d "$gd/info" ] || { [ -n "$gd" ] && mkdir -p "$gd/info"; }; then
     grep -qx '.pr-assets/' "$gd/info/exclude" 2>/dev/null || echo '.pr-assets/' >> "$gd/info/exclude"
   fi
-  if [ -n "$NAME" ]; then echo "$OUT/$NAME.png"; else echo "$OUT/shot-$(next_index).png"; fi
+  if [ -n "$NAME" ]; then target="$OUT/$NAME.png"; else target="$OUT/shot-$(next_index).png"; fi
+  CAPTURE_TMPDIR=$(mktemp -d "$OUT/.capture.XXXXXX") || die "cannot create temporary capture folder in $OUT"
+  png="$CAPTURE_TMPDIR/capture.png"
 }
 
 # ---------- post-processing: crop, boxes, labels ----------
@@ -201,7 +203,15 @@ EOL
   return 0
 }
 
-finish() { postprocess "$1"; [ -s "$1" ] || die "no image written"; echo "$1"; }
+finish() {
+  local tmp=$1 rc=${2:-0}
+  [ "$rc" -eq 0 ] || die "capture backend failed (exit $rc)"
+  [ "$(od -An -tx1 -N8 "$tmp" 2>/dev/null | tr -d ' \n')" = 89504e470d0a1a0a ] ||
+    die "capture backend did not produce a valid PNG"
+  postprocess "$tmp"
+  [ ! -d "$target" ] && mv -f "$tmp" "$target" || die "cannot publish $target"
+  printf '%s\n' "$target"
+}
 
 # ---------- term ----------
 run_with_pty() {  # run "$1" (a shell command string) with a pseudo-terminal so programs keep colors
@@ -226,6 +236,7 @@ render_ansi() {  # $1 ansi file, $2 png out
     fi
     if (freeze "${fopts[@]}" -o "$png" < "$ansi" >/dev/null 2>&1) && [ -s "$png" ]; then rm -rf "$tmpd"; return 0; fi
     warn "freeze could not produce a PNG here; trying aha + headless Chrome"
+    rm -f "$png"
   fi
   # 2) aha -> HTML -> headless Chrome
   chrome=$(find_chrome || true)
@@ -237,13 +248,13 @@ render_ansi() {  # $1 ansi file, $2 png out
       echo "pre{margin:0;padding:24px;color:#f8f8f2;font:${FONT}px/1.45 'JetBrains Mono','DejaVu Sans Mono',Menlo,Consolas,monospace;white-space:pre}</style>"
       aha --no-header < "$ansi" | sed '1s/^/<pre>/;$s/$/<\/pre>/'
     } > "$tmpd/t.html"
-    "$chrome" --headless=new --disable-gpu --no-sandbox --hide-scrollbars --force-device-scale-factor="$SCALE" \
-      --window-size="$w,$h" --screenshot="$png" "file://$tmpd/t.html" >/dev/null 2>&1
-    if [ -s "$png" ]; then
+    if "$chrome" --headless=new --disable-gpu --no-sandbox --hide-scrollbars --force-device-scale-factor="$SCALE" \
+      --window-size="$w,$h" --screenshot="$png" "file://$tmpd/t.html" >/dev/null 2>&1 && [ -s "$png" ]; then
       # trim the unused page area, keep an even margin
       have_im && im "$png" -fuzz 2% -trim +repage -bordercolor '#1e1f29' -border $((12*SCALE)) "$png" 2>/dev/null
       rm -rf "$tmpd"; return 0
     fi
+    rm -f "$png"
   fi
   # 3) ImageMagick plain text (colors lost)
   if have_im && { [ -z "$RENDERER" ] || [ "$RENDERER" = plain ]; }; then
@@ -266,7 +277,7 @@ cmd_term() {
     if [ "${ARGS[$i]}" = "--ansi-file" ]; then ansi_file=${ARGS[$((i+1))]:-}; fi
     i=$((i+1))
   done
-  png=$(out_file); tmpa=$(mktemp)
+  out_file; tmpa=$(mktemp)
   if [ -n "$ansi_file" ]; then
     [ -r "$ansi_file" ] || die "cannot read $ansi_file"
     cat "$ansi_file" > "$tmpa"
@@ -287,7 +298,8 @@ cmd_term() {
     # Strip that marker line, and drop the blank separator line that appears when
     # the command already ended with a newline — never delete the command's output.
     out=$(COLUMNS=$COLS LINES=40 TERM=xterm-256color FORCE_COLOR=1 CLICOLOR_FORCE=1 \
-          run_with_pty "stty cols $COLS 2>/dev/null; $cmdline; ec=\$?; printf '\\n__CAPTURE_EXIT=%s\\n' \"\$ec\"" 2>&1)
+          run_with_pty "stty cols $COLS 2>/dev/null; ( $cmdline
+); ec=\$?; printf '\\n__CAPTURE_EXIT=%s\\n' \"\$ec\"" 2>&1)
     code=$(printf '%s\n' "$out" | tr -d '\r' | sed -n 's/^__CAPTURE_EXIT=\([0-9]*\)$/\1/p' | tail -1)
     printf '%s\n' "$out" | tr -d '\r' | awk '
       { buf[NR] = $0 }
@@ -308,7 +320,7 @@ cmd_term() {
 cmd_tape() {
   tape=${ARGS[0]:-}; [ -r "$tape" ] || die "tape needs a readable .tape file"
   have vhs || { hint vhs >&2; die "vhs not installed"; }
-  png=$(out_file); tmpt=$(mktemp -d)
+  out_file; tmpt=$(mktemp -d)
   # Force the screenshot to our file: append a Screenshot directive at the end of the tape.
   { cat "$tape"; echo; echo "Sleep 300ms"; echo "Screenshot \"$png\""; echo "Sleep 500ms"; } > "$tmpt/t.tape"
   grep -q '^Output' "$tmpt/t.tape" || sed -i.bak "1i\\
@@ -321,7 +333,7 @@ Output \"$tmpt/out.gif\"
 # ---------- web ----------
 cmd_web() {
   url=${ARGS[0]:-}; [ -n "$url" ] || die "web needs a URL (http://..., file://...)"
-  png=$(out_file); vw=${VIEWPORT%x*}; vh=${VIEWPORT#*x}
+  out_file; vw=${VIEWPORT%x*}; vh=${VIEWPORT#*x}
   chrome=$(find_chrome || true)
   pwpath="$(pwd)/node_modules"
   [ -n "${CAPTURE_PLAYWRIGHT_DIR:-}" ] && pwpath="$CAPTURE_PLAYWRIGHT_DIR/node_modules:$pwpath"
@@ -348,28 +360,44 @@ JS
       rm -f "$js"; finish "$png"; return
     fi
     rm -f "$js"; warn "Playwright failed; trying headless Chrome"
+    rm -f "$png"
   elif have npx && [ -z "$SELECTOR" ] && npx --no-install playwright --version >/dev/null 2>&1; then
     set -- --viewport-size "$vw,$vh"
     [ "$FULLPAGE" = 1 ] && set -- "$@" --full-page
     [ -n "$WAITFOR" ] && set -- "$@" --wait-for-selector "$WAITFOR"
-    npx --no-install playwright screenshot "$@" "$url" "$png" >/dev/null 2>&1 && { finish "$png"; return; }
+    if npx --no-install playwright screenshot "$@" "$url" "$png" >/dev/null 2>&1; then finish "$png"; return; fi
+    rm -f "$png"
   fi
   if [ -n "$chrome" ]; then
     [ -n "$SELECTOR$WAITFOR" ] && warn "headless Chrome cannot wait for or clip to a selector; use --crop, or install Playwright"
     [ "$FULLPAGE" = 1 ] && warn "headless Chrome captures only the viewport; raise --viewport height, or install Playwright for --full-page"
-    "$chrome" --headless=new --disable-gpu --no-sandbox --hide-scrollbars --force-device-scale-factor="$SCALE" \
-      --virtual-time-budget=5000 --window-size="$vw,$vh" --screenshot="$png" "$url" >/dev/null 2>&1
-    [ -s "$png" ] && { finish "$png"; return; }
+    if "$chrome" --headless=new --disable-gpu --no-sandbox --hide-scrollbars --force-device-scale-factor="$SCALE" \
+      --virtual-time-budget=5000 --window-size="$vw,$vh" --screenshot="$png" "$url" >/dev/null 2>&1; then
+      [ -s "$png" ] && { finish "$png"; return; }
+    fi
   fi
   hint playwright >&2; hint chrome >&2; die "no browser screenshot tool worked"
 }
 
 # ---------- window / screen ----------
 arg_after() { i=0; while [ $i -lt ${#ARGS[@]} ]; do [ "${ARGS[$i]}" = "$1" ] && { echo "${ARGS[$((i+1))]:-}"; return 0; }; i=$((i+1)); done; return 1; }
-has_arg() { for a in "${ARGS[@]+"${ARGS[@]}"}"; do [ "$a" = "$1" ] && return 0; done; return 1; }
+
+windows_capture() {
+  local ps ps1="$SCRIPT_DIR/capture.ps1" pngw="$png"
+  if [ "$OSK" = wsl ]; then
+    ps=$(command -v powershell.exe || command -v pwsh.exe) || die "Windows PowerShell not found"
+    pngw=$(wslpath -aw "$png") && ps1=$(wslpath -aw "$ps1") || die "cannot resolve Windows capture paths"
+  else
+    ps=$(command -v pwsh || command -v powershell.exe || command -v powershell) || die "PowerShell not found"
+    if have cygpath; then
+      pngw=$(cygpath -aw "$png") && ps1=$(cygpath -aw "$ps1") || die "cannot resolve Windows capture paths"
+    fi
+  fi
+  "$ps" -NoProfile -ExecutionPolicy Bypass -File "$ps1" "$@" -Out "$pngw" >/dev/null
+}
 
 cmd_window() {
-  png=$(out_file); ds=$(display_server)
+  out_file; ds=$(display_server)
   title=${TITLE:-$(arg_after --title || true)}; class=$(arg_after --class || true); wid=$(arg_after --id || true)
   case "$ds" in
     hyprland)
@@ -424,19 +452,15 @@ for n in walk(json.load(sys.stdin)):
         screencapture -x -o -l "$wid" "$png"
       else warn "click the window to capture"; screencapture -x -o -w "$png"; fi ;;
     windows)
-      ps=""; for p in pwsh powershell.exe powershell; do have "$p" && { ps=$p; break; }; done
-      [ -n "$ps" ] || die "PowerShell not found"
-      pngw=$png; have wslpath && pngw=$(wslpath -w "$png"); have cygpath && pngw=$(cygpath -w "$png")
-      ps1=$SCRIPT_DIR/capture.ps1; have wslpath && ps1=$(wslpath -w "$ps1"); have cygpath && ps1=$(cygpath -w "$ps1")
-      if [ -n "$title" ]; then "$ps" -NoProfile -ExecutionPolicy Bypass -File "$ps1" -Mode window -Title "$title" -Out "$pngw"
-      else "$ps" -NoProfile -ExecutionPolicy Bypass -File "$ps1" -Mode window -Active -Out "$pngw"; fi ;;
+      if [ -n "$title" ]; then windows_capture -Mode window -Title "$title"
+      else windows_capture -Mode window -Active; fi ;;
     none) hint xvfb >&2; die "no display. For GUI apps in CI run under: xvfb-run -a -s '-screen 0 1280x800x24' capture.sh window --title NAME" ;;
   esac
-  finish "$png"
+  rc=$?; finish "$png" "$rc"
 }
 
 cmd_screen() {
-  png=$(out_file); ds=$(display_server); region=$(arg_after --region || true)
+  out_file; ds=$(display_server); region=$(arg_after --region || true)
   rx=""; [ -n "$region" ] && IFS=, read -r rx ry rw rh <<EOR
 $region
 EOR
@@ -451,25 +475,21 @@ EOR
       else hint x11 >&2; die "no X11 screenshot tool"; fi ;;
     quartz) if [ -n "$rx" ]; then screencapture -x -R"$rx,$ry,$rw,$rh" "$png"; else screencapture -x "$png"; fi ;;
     windows)
-      ps=""; for p in pwsh powershell.exe powershell; do have "$p" && { ps=$p; break; }; done
-      [ -n "$ps" ] || die "PowerShell not found"
-      pngw=$png; have wslpath && pngw=$(wslpath -w "$png"); have cygpath && pngw=$(cygpath -w "$png")
-      ps1=$SCRIPT_DIR/capture.ps1; have wslpath && ps1=$(wslpath -w "$ps1"); have cygpath && ps1=$(cygpath -w "$ps1")
-      if [ -n "$region" ]; then "$ps" -NoProfile -ExecutionPolicy Bypass -File "$ps1" -Mode region -Region "$region" -Out "$pngw"
-      else "$ps" -NoProfile -ExecutionPolicy Bypass -File "$ps1" -Mode screen -Out "$pngw"; fi ;;
+      if [ -n "$region" ]; then windows_capture -Mode region -Region "$region"
+      else windows_capture -Mode screen; fi ;;
     none) hint xvfb >&2; die "no display (see: xvfb-run)" ;;
   esac
-  finish "$png"
+  rc=$?; finish "$png" "$rc"
 }
 
 cmd_mobile() {
-  png=$(out_file)
+  out_file
   case "${ARGS[0]:-}" in
     android) have adb || { hint adb >&2; die "adb not installed"; }; adb exec-out screencap -p > "$png" ;;
     ios) have xcrun || die "xcrun not found (macOS with Xcode only)"; xcrun simctl io booted screenshot "$png" >/dev/null ;;
     *) die "mobile needs: android | ios" ;;
   esac
-  finish "$png"
+  rc=$?; finish "$png" "$rc"
 }
 
 cmd_annotate() {

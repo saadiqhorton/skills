@@ -135,10 +135,12 @@ Screenshots are required whenever the change has anything visible: a UI, a windo
 
    ```sh
    # with the base-branch server on :3000
-   bash <skill-dir>/scripts/capture.sh web http://localhost:3000/x --selector '#card' --name before-1
+   bash <skill-dir>/scripts/capture.sh web http://localhost:3000/x --selector '#card' --name before-1 --out /absolute/path/to/repo/.pr-assets/my-fix
    # with the feature-branch server on :3000 (rebuild/restart first)
-   bash <skill-dir>/scripts/capture.sh web http://localhost:3000/x --selector '#card' --name after-1
+   bash <skill-dir>/scripts/capture.sh web http://localhost:3000/x --selector '#card' --name after-1 --out /absolute/path/to/repo/.pr-assets/my-fix
    ```
+
+   Keep the same absolute `--out` directory when capturing from different checkouts. Attach from the PR checkout with `bash <skill-dir>/scripts/attach-images.sh --dir /absolute/path/to/repo/.pr-assets/my-fix`. Use the same shared output directory and attach command for manual desktop captures.
 
    For desktop windows, mobile, and anything else, follow the decision table in [references/screenshots.md](references/screenshots.md). It covers `capture.sh window` on Hyprland/sway/X11/macOS, `scripts/capture.ps1` on Windows, `xvfb-run` and headless sway in CI, `capture.sh mobile`, and rendering API, test, or benchmark output through `term`. If you have a computer-use tool, you can take the shots with it and save them under the same names.
 3. **Look at every image before using it.** It must actually show the state the opening describes, the before shot must show the bug, and no secrets may be visible.

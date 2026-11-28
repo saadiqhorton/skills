@@ -42,10 +42,10 @@ Run `<skill-dir>/scripts/capture.sh doctor` first. It prints the OS, the display
    - It cleans up the worktree.
 2. **Before comes from the base branch,** not from your branch with the fix reverted by hand. After comes from the final commit. Uncommitted changes are included in "after", and the script warns about them.
 3. **Rebuild when the project needs it.** If the base needs a build step, run it in the capture command, e.g. `-- term -- 'make -s && ./bin/app --flag'`.
-4. **Desktop apps:** when you can't run two builds side by side, capture "before" while on the base branch (`git switch main`, or `git stash` then switch), switch back, rebuild, and capture "after" with the same window size. Use `--name before-1` and `--name after-1` explicitly.
+4. **Desktop apps:** when you can't run two builds side by side, capture "before" while on the base branch (`git switch main`, or `git stash` then switch), switch back, rebuild, and capture "after" with the same window size. Use `--name before-1` and `--name after-1` explicitly, and pass the same absolute `--out /absolute/path/repo/.pr-assets/my-fix` from both checkouts. Then run `scripts/attach-images.sh --dir /absolute/path/repo/.pr-assets/my-fix` from the PR checkout. A relative path resolves under each checkout and may refer to two different folders.
 5. **One table per case.** The main case goes under `## Screenshots`. Each extra entry point the same fix covers gets its own pair (`before-2`/`after-2`, and so on) under `## More cases`, with a bold one-line label. The attach script lays this out for you.
 
-Images land in `.pr-assets/<branch>/`. `capture.sh` adds `.pr-assets/` to `.git/info/exclude`, so they never get committed by accident.
+Images land in `.pr-assets/<branch-key>/`. The key is shared by capture and attach and distinguishes branch names that normalize to the same text. Manual captures across branch checkouts should use an explicit shared `--out` as described above. `capture.sh` adds `.pr-assets/` to `.git/info/exclude`, so they never get committed by accident.
 
 ## Terminal and CLI output
 
@@ -82,7 +82,7 @@ Renderer notes from testing:
 - Animations are disabled, and the page uses a dark color scheme.
 - Without Playwright, it uses `chrome --headless=new --screenshot --window-size=W,H`. That captures the viewport only and can't wait for or clip to a selector, so use `--crop` instead.
 - For pages behind a login, start the dev server with a seeded test user, or use a Playwright script with `storageState`. Never paste real credentials into a capture command.
-- **Do not use `before-after` for a live web server.** That helper only changes the capture process's git worktree; it does not start, rebuild, or switch the server. Capture each side separately: run the base build, shoot `--name before-N`, rebuild on the feature branch, shoot `--name after-N` (same URL, viewport, and selector).
+- **Do not use `before-after` for a live web server.** That helper only changes the capture process's git worktree; it does not start, rebuild, or switch the server. Capture each side separately into one absolute shared directory: `capture.sh web URL --name before-1 --out /absolute/path/repo/.pr-assets/my-fix`, rebuild on the feature branch, then use `--name after-1 --out /absolute/path/repo/.pr-assets/my-fix` (same URL, viewport, and selector). Attach with `scripts/attach-images.sh --dir /absolute/path/repo/.pr-assets/my-fix`.
 
 ## Desktop windows
 

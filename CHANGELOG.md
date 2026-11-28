@@ -14,6 +14,10 @@ All notable changes to this collection of skills are documented here. The format
 - **`install.sh`** — replaced by `npx skills`
 
 ### Added
+- **`concise-pr-description` v1.1.0** — new skill in `software-development/`
+  - Writes short PR descriptions in a before/after shape instead of walls of text
+  - Scripts to capture Before/After screenshots (terminal, TUI, web, desktop windows, mobile), draw red boxes, and print the `gh --attach` command
+  - Passes `skills-ref validate`; works with Claude Code, Codex, Cursor, OpenCode, and Gemini CLI
 - **`clone-multi-million-dollar-app` v1.0.0** — new skill in `agentic-dev/`
   - Rebuilds a $1M+ paid SaaS into a free, self-hostable, open-source (MIT) app with an AI coding agent
   - Agent-agnostic: works with Codex, Claude Code, Cursor, OpenCode, Gemini

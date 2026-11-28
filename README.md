@@ -7,7 +7,7 @@ A categorized collection of agentic dev, DevOps, and personal productivity skill
 ```
 skills/
 ├── agentic-dev/          # AI agents, dynamic workflows, multi-agent systems, clone-a-SaaS playbook
-├── software-development/ # writing & reviewing production-grade code
+├── software-development/ # writing & reviewing production-grade code, PR descriptions
 ├── devops/               # (planned) homelab, Docker, Proxmox, network ops
 ├── finance/              # (planned) personal finance, banking, transactions
 ├── productivity/         # (planned) notes, kanban, daily workflows
@@ -36,6 +36,7 @@ See [`CATEGORIES.md`](./CATEGORIES.md) for the rationale behind each category an
 | Skill | Version | Source | Purpose |
 |---|---|---|---|
 | [`production-python-code/`](./software-development/production-python-code) | v1.0.0 | Self-authored; verified against authoritative sources (Real Python, OWASP, Python docs) on 2026-02-03 | Writes, reviews, and refactors production-grade Python across eight design principles (cohesion/SRP, encapsulation, loose coupling, extensibility, portability, defensibility, testability, simplicity) with runnable bad→good examples for each. |
+| [`concise-pr-description/`](./software-development/concise-pr-description) | v1.1.0 | Self-authored; modeled on ThePrimeagen's automated Omarchy PRs (Nov 2026) and his video *"No AI Slop Manifesto"* | Writes short pull request descriptions in a before/after shape (plain title, two-line opening, Before/After screenshots, numbered repro steps) instead of walls of text. Bundles scripts that capture terminal, web, desktop-window and mobile screenshots, mark them with red boxes, attach them with `gh --attach`, and lint the PR body. |
 
 ## Install
 
@@ -46,6 +47,7 @@ Uses the open [skills](https://github.com/vercel-labs/skills) CLI — no repo cl
 npx skills add saadiqhorton/skills@workflow-selector
 npx skills add saadiqhorton/skills@production-python-code
 npx skills add saadiqhorton/skills@clone-multi-million-dollar-app
+npx skills add saadiqhorton/skills@concise-pr-description
 
 # Global — available across all projects (omit for project-local)
 npx skills add saadiqhorton/skills@workflow-selector -g

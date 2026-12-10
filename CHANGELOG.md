@@ -19,6 +19,11 @@ All notable changes to this collection of skills are documented here. The format
 - **`install.sh`** — replaced by `npx skills`
 
 ### Added
+- **`make-it-better` v1.0.0** — new skill in `software-development/`
+  - Makes ONE high-impact improvement to frontend UI or backend code quality per run, without bloat
+  - Picks the layer automatically (frontend/UI, backend/logic, full-stack) or uses the layer/target the user named
+  - Verifies with the existing tests or typechecks and summarizes the upgrade in 3 bullet points
+  - Explicit invocation only; passes `skills-ref validate`
 - **`concise-pr-description` v1.1.0** — new skill in `software-development/`
   - Writes short PR descriptions in a before/after shape instead of walls of text
   - Scripts to capture Before/After screenshots (terminal, TUI, web, desktop windows, mobile), draw red boxes, and print the `gh --attach` command

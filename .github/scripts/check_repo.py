@@ -4,9 +4,10 @@
   python3 .github/scripts/check_repo.py                 # structure checks
   python3 .github/scripts/check_repo.py --base origin/main   # + CHANGELOG diff check
 
-Every error message names the fix. Needs `skills-ref` on PATH.
+Every error message names the fix. Needs skills-ref (`pip install skills-ref`) on PATH.
 """
 import json
+import shutil
 import re
 import subprocess
 import sys
@@ -18,6 +19,8 @@ FORBIDDEN_DIRS = {"plan", "plans", ".plans", "archive", "archives"}
 FORBIDDEN_FILE = re.compile(r"(^|[-_.])plans?\.md$", re.I)
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 errors = []
+# PyPI skills-ref installs the CLI as `agentskills`; a source install names it `skills-ref`.
+SKILLS_REF = shutil.which("skills-ref") or shutil.which("agentskills")
 
 
 def err(msg):
@@ -70,13 +73,13 @@ def skill_dirs(files):
 
 
 def props(skill_dir):
-    r = subprocess.run(["skills-ref", "validate", str(skill_dir)], capture_output=True, text=True)
+    r = subprocess.run([SKILLS_REF, "validate", str(skill_dir)], capture_output=True, text=True)
     if r.returncode != 0:
         err(f"{skill_dir}: fails `skills-ref validate` (Agent Skills spec, https://agentskills.io/specification). "
             f"Allowed frontmatter: name, description, license, compatibility, metadata, allowed-tools.\n"
             + (r.stdout + r.stderr).strip())
         return None
-    return json.loads(subprocess.run(["skills-ref", "read-properties", str(skill_dir)],
+    return json.loads(subprocess.run([SKILLS_REF, "read-properties", str(skill_dir)],
                                      capture_output=True, text=True, check=True).stdout)
 
 
@@ -152,6 +155,8 @@ def check_changelog_diff(base):
 
 
 def main():
+    if not SKILLS_REF:
+        sys.exit("ERROR: skills-ref not found. Install it with `pip install skills-ref`.")
     files = git_files()
     check_no_plans(files)
     skills, categories = skill_dirs(files)

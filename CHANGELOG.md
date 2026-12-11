@@ -1,7 +1,5 @@
 # Changelog
 
-All notable changes to this collection of skills are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for each individual skill (the repo as a whole uses a different cadence — see [Release Notes](#release-notes) below).
-
 ## [Unreleased]
 
 ### Changed
@@ -10,6 +8,9 @@ All notable changes to this collection of skills are documented here. The format
   - Capture, annotate, and attach detail moved into `references/screenshots.md`
   - Shorter skill `description`; ThePrimeagen credit is one line; dropped the 548-image / 101-PR stats notes
   - `check-pr-body.sh` no longer warns that a Before/After with fenced code is missing screenshots
+- **Repo checks (CI)** — `.github/workflows/check.yml` runs `skills-ref validate` on every skill, shellcheck on every script, and `.github/scripts/check_repo.py`, which fails when a skill is missing from the README table or install list, CATEGORIES, or CHANGELOG, when the README version differs from `metadata.version`, when a PR adds no `[Unreleased]` entry, or when plan/archive files appear
+  - README, CATEGORIES, and CHANGELOG drop the prose those checks now enforce or that made no difference in a 9-run ablation (layout tree, add-a-skill and add-a-category checklists and guidance, install-scope table, duplicate versioning policy, Planned list)
+  - Frontmatter fixes found by the new checks: `clone-multi-million-dollar-app` now passes `skills-ref validate` (version/author moved under `metadata`, `platforms` folded into `compatibility`); `workflow-selector` and `production-python-code` gain `metadata.version`; `concise-pr-description` README gains its `npx skills add` line
 - **Install method** — switched from custom `install.sh` to the open [`skills`](https://github.com/vercel-labs/skills) CLI
   - `npx skills add saadiqhorton/skills@<skill>` installs a single skill without cloning the repo
   - Documents install scope: project-local is the default (no flag); use `-g` / `--global` for user-level installs
@@ -37,12 +38,6 @@ All notable changes to this collection of skills are documented here. The format
   - Runnable bad → good examples for every principle
   - Verified against authoritative sources (Real Python, OWASP, Python docs) on 2026-02-03
 
-### Planned
-- **`devops/` category** — homelab, Docker, Proxmox, network operations
-- **`finance/` category** — budgeting, bank integrations, transaction tracking
-- **`productivity/` category** — note-taking, kanban, daily workflows
-- **`career/` category** — resume, certifications, WGU tracking, professional branding
-
 ---
 
 ## Release Notes
@@ -57,12 +52,3 @@ All notable changes to this collection of skills are documented here. The format
   - Built-in validator (`scripts/validate.py`) — 19 structural + syntax checks
   - Source: [Thariq, "A harness for every task: dynamic workflows in Claude Code"](https://x.com/trq212/status/2061907337154367865) (Jun 2 2026)
   - Provenance: adapted from the official [Claude Code workflows docs](https://code.claude.com/docs/en/workflows)
-
-### Skill versioning policy
-
-Each skill is versioned independently using semver:
-- **MAJOR** — breaking changes to the skill's API or contract (e.g. a required config field, a renamed template)
-- **MINOR** — new patterns, templates, references, or backward-compatible improvements
-- **PATCH** — docs fixes, validator improvements, typo corrections
-
-The repo's top-level `README.md` shows the latest version of each skill.

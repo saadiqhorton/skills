@@ -24,7 +24,11 @@ concise-pr-description/
 
 ## Install
 
-Copy or symlink the whole `concise-pr-description/` folder (not just `SKILL.md`) into a skills directory. The folder name must stay `concise-pr-description`.
+```bash
+npx skills add saadiqhorton/skills@concise-pr-description
+```
+
+Or copy or symlink the whole `concise-pr-description/` folder (not just `SKILL.md`) into a skills directory. The folder name must stay `concise-pr-description`.
 
 | Harness | User-wide (all repos) | One repo | Checked |
 |---|---|---|---|

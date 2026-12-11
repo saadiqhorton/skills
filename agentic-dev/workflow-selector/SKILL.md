@@ -1,6 +1,9 @@
 ---
 name: workflow-selector
 description: Use when a task may benefit from a Claude Code dynamic workflow but the right pattern isn't obvious. Classifies the task into one of 7 orchestration patterns (classify-and-act, fan-out-synthesize, adversarial-verify, generate-filter, tournament, loop-until-done, model-route) and returns a ready-to-paste prompt + JS template. Triggers on phrases like "use a workflow", "ultracode", or any task with N>=10 independent units, ranking needs, or adversarial rigor.
+metadata:
+  author: Saadiq Horton
+  version: "0.2.0"
 ---
 
 # Workflow Selector

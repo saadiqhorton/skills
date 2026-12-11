@@ -1,14 +1,12 @@
 ---
 name: clone-multi-million-dollar-app
 description: "Clone a $1M+ paid app into a free open-source self-hosted one with AI agents."
-version: 1.0.0
-author: Saadiq Horton (saadiqhorton), Hermes Agent
 license: MIT
-platforms: [linux, macos, windows]
+compatibility: Any coding agent (Codex, Claude Code, Cursor, OpenCode, Gemini) on Linux, macOS, or Windows.
 metadata:
-  hermes:
-    tags: [strategy, open-source, saas, ai-agents, product]
-    related_skills: []
+  author: Saadiq Horton (saadiqhorton), Hermes Agent
+  version: "1.0.0"
+  tags: "strategy, open-source, saas, ai-agents, product"
 ---
 
 # Clone a Multi-Million-Dollar App

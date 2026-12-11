@@ -1,0 +1,29 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install skills-ref (Agent Skills spec validator)
+        run: pip install "skills-ref==0.1.1"
+      - name: Repo structure (spec, README table + install list, CATEGORIES, CHANGELOG, no plan/archive files)
+        run: python3 .github/scripts/check_repo.py
+      - name: CHANGELOG [Unreleased] entry for this PR
+        if: github.event_name == 'pull_request'
+        run: python3 .github/scripts/check_repo.py --base "origin/${{ github.base_ref }}"
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 -r shellcheck -x -S warning
+      - name: Skill-bundled validators
+        run: python3 agentic-dev/workflow-selector/scripts/validate.py

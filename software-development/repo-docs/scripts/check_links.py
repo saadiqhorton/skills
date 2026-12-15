@@ -183,8 +183,7 @@ class _PeerCheck:
 
 
 class _GuardedHTTP(_PeerCheck, http.client.HTTPConnection):
-    # plain-http requests through a proxy connect to the proxy, not the target
-    _via_proxy = any(k in ("http", "all") for k in urllib.request.getproxies())
+    _via_proxy = False  # set per request in _HTTPHandler.http_open
 
 
 class _GuardedHTTPS(_PeerCheck, http.client.HTTPSConnection):
@@ -193,7 +192,16 @@ class _GuardedHTTPS(_PeerCheck, http.client.HTTPSConnection):
 
 class _HTTPHandler(urllib.request.HTTPHandler):
     def http_open(self, req):
-        return self.do_open(_GuardedHTTP, req)
+        # Plain http through a proxy connects to the proxy, not the target. Ask the
+        # request itself rather than re-reading proxy env vars, so the flag always
+        # matches how this request is actually routed.
+        via_proxy = req.has_proxy()
+
+        def connection(*args, **kwargs):
+            conn = _GuardedHTTP(*args, **kwargs)
+            conn._via_proxy = via_proxy
+            return conn
+        return self.do_open(connection, req)
 
 
 class _HTTPSHandler(urllib.request.HTTPSHandler):

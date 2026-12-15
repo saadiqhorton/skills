@@ -21,6 +21,7 @@ Exit code: 0 = no problems, 1 = problems found.
 """
 import argparse
 import fnmatch
+import http.client
 import ipaddress
 import json
 import os
@@ -147,13 +148,7 @@ def private_host(url):
         addrs = {ai[4][0] for ai in socket.getaddrinfo(host, None)}
     except OSError:
         return False  # unresolvable: let the request fail normally
-    for a in addrs:
-        try:
-            if not ipaddress.ip_address(a.split("%")[0]).is_global:
-                return True
-        except ValueError:
-            return True
-    return False
+    return any(_non_global(a) for a in addrs)
 
 
 class _SafeRedirect(urllib.request.HTTPRedirectHandler):
@@ -163,7 +158,50 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_OPENER = urllib.request.build_opener(_SafeRedirect)
+def _non_global(ip):
+    try:
+        return not ipaddress.ip_address(ip.split("%")[0]).is_global
+    except ValueError:
+        return True
+
+
+class _PeerCheck:
+    """Refuse the connection if the address actually connected to isn't public.
+
+    private_host() runs before the request, but urllib resolves the name again
+    when it connects, so a domain could answer differently the second time (DNS
+    rebinding). Checking the connected socket's peer closes that gap. Behind a
+    proxy the peer is the proxy itself, so only the pre-check applies there.
+    """
+    def connect(self):
+        super().connect()
+        if getattr(self, "_tunnel_host", None) or self._via_proxy:
+            return
+        if _non_global(self.sock.getpeername()[0]):
+            self.sock.close()
+            raise OSError("connected to a private address, aborted")
+
+
+class _GuardedHTTP(_PeerCheck, http.client.HTTPConnection):
+    # plain-http requests through a proxy connect to the proxy, not the target
+    _via_proxy = any(k in ("http", "all") for k in urllib.request.getproxies())
+
+
+class _GuardedHTTPS(_PeerCheck, http.client.HTTPSConnection):
+    _via_proxy = False  # https through a proxy is a CONNECT tunnel (_tunnel_host)
+
+
+class _HTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_GuardedHTTP, req)
+
+
+class _HTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_GuardedHTTPS, req, context=self._context)
+
+
+_OPENER = urllib.request.build_opener(_SafeRedirect, _HTTPHandler, _HTTPSHandler)
 
 
 def check_external(url, timeout=12):

@@ -56,15 +56,19 @@ SECRETS = [
 ]
 GENERIC = re.compile(
     r"(?i)\b(api[_-]?key|apikey|secret|client[_-]?secret|access[_-]?token|auth[_-]?token|password|passwd|pwd|token)"
-    r"\s*[:=]\s*[\"']([^\"'\s]{12,})[\"']")
+    r"[\"']?\s*[:=]\s*[\"']([^\"'\s]{12,})[\"']")  # also "api_key": "..." in JSON/YAML
 LEAKS = [
     ("Private IP", r"\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b"),
     ("Local path", r"(?:/Users/|/home/|[A-Za-z]:\\\\?Users\\\\?)[A-Za-z0-9._-]+[/\\]"),
     ("Internal hostname", r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|corp|intranet|lan)\b"),
     ("Internal-only note", r"(?i)\b(?:do not (?:publish|share|commit)|internal only|confidential|not for public)\b"),
 ]
+# Clear placeholder markers: skip any match that contains one.
 PLACEHOLDER = re.compile(
-    r"(?i)(x{4,}|\*{4,}|example|sample|dummy|placeholder|your[_-]?|<[^>]+>|\$\{|\{\{|changeme|redacted|test|fake|0000|1234|abcd|\.\.\.)")
+    r"(?i)(x{4,}|\*{4,}|example|placeholder|your[_-]|<[^>]+>|\$\{|\{\{|changeme|redacted|\.\.\.)")
+# Weaker hints, only trusted for generic `key = "..."` matches: a real token with a
+# known prefix (AKIA..., ghp_...) can contain "1234" or "test" by chance.
+WEAK_PLACEHOLDER = re.compile(r"(?i)(sample|dummy|test|fake|0000|1234|abcd)")
 DEFAULT_ALLOW = [r"AKIAIOSFODNN7EXAMPLE", r"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"]
 LOCAL_PATH_OK = re.compile(r"(?i)/(?:home|Users)/(?:user|username|me|you|runner|name|example|\$user|<[^>]+>)[/\\]")
 
@@ -159,8 +163,11 @@ def main():
             for cat, name, full, val in hits:
                 if any(r.search(full) for r in allow):
                     continue
-                if cat == "SECRET" and PLACEHOLDER.search(val) and name != "Private key":
-                    continue
+                if cat == "SECRET" and name != "Private key":
+                    if PLACEHOLDER.search(val):
+                        continue
+                    if name.startswith("Hard-coded") and WEAK_PLACEHOLDER.search(val):
+                        continue
                 key = (cat, val)
                 if key in seen:
                     continue

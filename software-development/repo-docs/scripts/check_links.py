@@ -8,6 +8,7 @@ What it checks (do the same by hand if Python isn't available):
     duplicate headings get -1, -2, ...), plus explicit <a name/id> anchors.
   * With --external: http(s) URLs respond with a status below 400. 401/403/407/429
     and network errors are reported as UNVERIFIED (blocked here), not broken.
+  * Never fetches private, loopback or link-local addresses (or redirects to them).
   * Placeholder targets in templates (URL, URL_BEFORE, <link>) are skipped.
   * Absolute links to the repo's own GitHub blob/tree URLs are reported as
     a suggestion to use relative links (they break on forks and branches).
@@ -20,9 +21,11 @@ Exit code: 0 = no problems, 1 = problems found.
 """
 import argparse
 import fnmatch
+import ipaddress
 import json
 import os
 import re
+import socket
 import sys
 import urllib.error
 import urllib.parse
@@ -46,8 +49,8 @@ PLACEHOLDER_TARGET = re.compile(r"^(?:[A-Z][A-Z0-9_]*|<[^>]*>)$")
 UNVERIFIABLE = {401, 403, 407, 429}
 
 
-def strip_code(text):
-    """Blank out fenced code blocks and inline code, keeping line numbers."""
+def strip_code(text, inline=True):
+    """Blank out fenced code blocks (and inline code unless inline=False), keeping line numbers."""
     out, in_fence, marker = [], False, None
     for line in text.split("\n"):
         m = FENCE.match(line)
@@ -58,7 +61,10 @@ def strip_code(text):
                 in_fence = False
             out.append("")
             continue
-        out.append("" if in_fence else re.sub(r"`[^`]*`", "", line))
+        if in_fence:
+            out.append("")
+        else:
+            out.append(re.sub(r"`[^`]*`", "", line) if inline else line)
     return "\n".join(out)
 
 
@@ -79,7 +85,8 @@ def anchors_for(path, cache):
     except OSError:
         cache[path] = set()
         return cache[path]
-    text = strip_code(raw)
+    # Headings keep their inline code: GitHub slugs "# Using `foo`" as "using-foo".
+    text = strip_code(raw, inline=False)
     seen, anchors = {}, set()
     lines = text.split("\n")
     for i, line in enumerate(lines):
@@ -95,7 +102,8 @@ def anchors_for(path, cache):
         n = seen.get(base, 0)
         anchors.add(base if n == 0 else f"{base}-{n}")
         seen[base] = n + 1
-    anchors.update(a.lower() for a in HTML_ANCHOR.findall(raw))
+    # <a id> tags only count outside code; ones shown inside code samples aren't real anchors.
+    anchors.update(a.lower() for a in HTML_ANCHOR.findall(strip_code(raw)))
     cache[path] = anchors
     return anchors
 
@@ -125,12 +133,47 @@ def repo_slug(root):
     return m.group(1).lower() if m else None
 
 
+def private_host(url):
+    """True if the URL's host is, or resolves to, a non-public address.
+
+    Docs can come from outside contributors, and this may run on a cloud machine,
+    so never fetch loopback, private, link-local (e.g. cloud metadata at
+    169.254.169.254) or other non-global addresses, directly or via redirect.
+    """
+    host = (urllib.parse.urlsplit(url).hostname or "").rstrip(".").lower()
+    if not host or host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        return True
+    try:
+        addrs = {ai[4][0] for ai in socket.getaddrinfo(host, None)}
+    except OSError:
+        return False  # unresolvable: let the request fail normally
+    for a in addrs:
+        try:
+            if not ipaddress.ip_address(a.split("%")[0]).is_global:
+                return True
+        except ValueError:
+            return True
+    return False
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if private_host(newurl):
+            raise urllib.error.URLError("redirect to a private address, not followed")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_SafeRedirect)
+
+
 def check_external(url, timeout=12):
+    if private_host(url):
+        return None, "private/internal address, not fetched"
     headers = {"User-Agent": "Mozilla/5.0 (repo-docs link checker)"}
     for method in ("HEAD", "GET"):
         try:
             req = urllib.request.Request(url, method=method, headers=headers)
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with _OPENER.open(req, timeout=timeout) as r:
                 return r.status, None
         except urllib.error.HTTPError as e:
             if method == "HEAD" and e.code in (403, 404, 405, 429, 501):

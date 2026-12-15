@@ -6,7 +6,9 @@ What it checks (do the same by hand if Python isn't available):
   * In-repo anchors (#heading, other.md#heading) match a real heading, using
     GitHub's slug rules (lowercase, drop punctuation, spaces -> hyphens,
     duplicate headings get -1, -2, ...), plus explicit <a name/id> anchors.
-  * With --external: http(s) URLs respond with a status below 400.
+  * With --external: http(s) URLs respond with a status below 400. 401/403/407/429
+    and network errors are reported as UNVERIFIED (blocked here), not broken.
+  * Placeholder targets in templates (URL, URL_BEFORE, <link>) are skipped.
   * Absolute links to the repo's own GitHub blob/tree URLs are reported as
     a suggestion to use relative links (they break on forks and branches).
 
@@ -38,6 +40,10 @@ HTML_ANCHOR = re.compile(r"<a\b[^>]*?\s(?:name|id)\s*=\s*[\"']([^\"']+)[\"']", r
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
 FENCE = re.compile(r"^\s{0,3}(```|~~~)")
+PLACEHOLDER_TARGET = re.compile(r"^(?:[A-Z][A-Z0-9_]*|<[^>]*>)$")
+# Statuses that usually mean "this client was refused", not "the page is gone":
+# auth walls, bot blocks, rate limits, proxies. Reported as unverified, not broken.
+UNVERIFIABLE = {401, 403, 407, 429}
 
 
 def strip_code(text):
@@ -163,6 +169,8 @@ def main():
                 t = t.strip()
                 if not t or t.startswith(("mailto:", "tel:", "data:", "javascript:", "{{", "{%")):
                     continue
+                if PLACEHOLDER_TARGET.match(t):
+                    continue  # template placeholders like URL or URL_BEFORE
                 where = f"{rel}:{lineno}"
                 if re.match(r"^[a-z][a-z0-9+.-]*://", t, re.I) or t.startswith("//"):
                     if any(r.search(t) for r in url_skip):
@@ -188,16 +196,19 @@ def main():
                     if frag.lower() not in anchors_for(target, cache) and not re.match(r"^L\d+(-L\d+)?$", frag):
                         problems.append({"where": where, "link": t, "issue": "anchor not found"})
 
-    ext_results = []
+    ext_results, unverified = [], []
     if a.external and external:
         with ThreadPoolExecutor(max_workers=8) as ex:
             for url, (status, err) in zip(external, ex.map(check_external, external)):
-                if err or (status and status >= 400):
-                    ext_results.append({"where": external[url], "link": url,
-                                        "issue": err or f"HTTP {status}"})
+                entry = {"where": external[url], "link": url, "issue": err or f"HTTP {status}"}
+                if err or status in UNVERIFIABLE:
+                    unverified.append(entry)  # network blocked, refused or rate-limited
+                elif status and status >= 400:
+                    ext_results.append(entry)
 
     if a.json:
         print(json.dumps({"broken": problems, "external_failures": ext_results,
+                          "external_unverified": unverified,
                           "suggestions": suggestions,
                           "external_checked": bool(a.external), "external_count": len(external)}, indent=2))
     else:
@@ -205,9 +216,14 @@ def main():
         for p in problems:
             print(f"  {p['where']}: {p['link']}  ({p['issue']})")
         if a.external:
-            print(f"External URLs checked: {len(external)}, failing: {len(ext_results)}")
+            print(f"External URLs checked: {len(external)}, broken: {len(ext_results)}, "
+                  f"could not verify: {len(unverified)}")
             for p in ext_results:
-                print(f"  {', '.join(p['where'][:3])}: {p['link']}  ({p['issue']})")
+                print(f"  BROKEN {', '.join(p['where'][:3])}: {p['link']}  ({p['issue']})")
+            for p in unverified:
+                print(f"  UNVERIFIED {', '.join(p['where'][:3])}: {p['link']}  ({p['issue']})")
+            if unverified:
+                print("  (Unverified = refused, rate-limited or unreachable from here. Check by hand or with an API; don't call them broken.)")
         else:
             print(f"External URLs found (not checked; use --external): {len(external)}")
         if suggestions:

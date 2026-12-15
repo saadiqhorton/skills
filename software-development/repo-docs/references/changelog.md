@@ -30,6 +30,11 @@ Section headings, in this order, only when non-empty: **Added, Changed, Deprecat
 
 Entries are written for users, not maintainers: what changed from their point of view, not "refactor internals". Skip pure chores, CI tweaks, and doc typo fixes unless they matter to users. Reference PR/issue numbers when known. Mark breaking changes clearly (prefix `**BREAKING:**`).
 
+## Editing an existing changelog
+Only touch what's under `[Unreleased]` (and the new version section in release mode). Changelogs often carry extra sections after the version list, such as release notes, migration guides or a horizontal rule followed by older history: leave them exactly where they are. When reordering subsections into the standard order, split off everything from the next `## ` heading or `---` rule first, and afterwards check that no line was lost or moved out of its section.
+
+If the repo states its own versioning policy (for example "PATCH for docs fixes" in the README), follow it when your fixes touch something that's versioned, and bump and log those versions too.
+
 ## Picking the version (SemVer)
 - Breaking change → MAJOR (for 0.x, bump MINOR)
 - New backwards-compatible feature → MINOR

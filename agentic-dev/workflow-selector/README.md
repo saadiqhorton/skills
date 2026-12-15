@@ -38,6 +38,7 @@ ultracode: <single-sentence task>
 ```
 workflow-selector/
 ├── SKILL.md                          # entry point: classifier + when-to-use
+├── LICENSE                           # MIT
 ├── references/
 │   ├── pattern-rubric.md            # the 7 patterns, signals, anti-patterns
 │   ├── composition-cheatsheet.md    # real tasks → pattern stacks

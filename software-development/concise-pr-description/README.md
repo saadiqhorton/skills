@@ -14,6 +14,7 @@ concise-pr-description/
 │                                 annotate (red boxes/labels), auto, before-after (git worktree), doctor (bash)
 ├── scripts/capture.ps1           Windows window/screen/region capture (PowerShell 5.1 / 7)
 ├── scripts/attach-images.sh      prints the Screenshots / More cases tables; gh --attach or pr-assets branch
+├── scripts/asset-key.sh          shared helper: per-branch folder key for screenshot assets (sourced by the others)
 ├── scripts/check-pr-body.sh      lints a PR body: length, banned headings, checklists, emoji, evidence
 ├── references/style-guide.md     annotated real examples and the anti-pattern
 ├── references/screenshots.md     capturing and hosting Before/After images
@@ -82,7 +83,7 @@ sh <skill-dir>/scripts/check-pr-body.sh pr-body.md      # exit 1 on any FAIL
 | Boxes and labels | ImageMagick |
 | Uploading images | gh 2.99 or later (`--attach`) |
 
-How these were tested is listed in the report that came with this package. Short version: Linux was tested (terminal, vhs, web, X11/Xvfb, headless sway); macOS, Windows, Hyprland and mobile paths are written from documentation and not yet run.
+Tested so far: Linux (terminal, vhs, web, X11/Xvfb, headless sway); macOS, Windows, Hyprland and mobile paths are written from documentation and not yet run.
 
 ## Validate
 

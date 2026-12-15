@@ -18,6 +18,7 @@ A categorized collection of agentic dev, DevOps, and personal productivity skill
 | [`production-python-code/`](./software-development/production-python-code) | v1.0.0 | Self-authored; verified against authoritative sources (Real Python, OWASP, Python docs) on 2026-02-03 | Writes, reviews, and refactors production-grade Python across eight design principles (cohesion/SRP, encapsulation, loose coupling, extensibility, portability, defensibility, testability, simplicity) with runnable bad→good examples for each. |
 | [`concise-pr-description/`](./software-development/concise-pr-description) | v1.2.0 | Self-authored; modeled on ThePrimeagen's automated Omarchy PRs (Nov 2026) and his video *"No AI Slop Manifesto"* | Writes short pull request descriptions in a before/after shape (plain title, two-line opening, Before/After screenshots or fenced output, numbered repro steps) instead of walls of text. Bundles scripts that capture visual screenshots, mark them with red boxes, attach them with `gh --attach`, and lint the PR body. |
 | [`make-it-better/`](./software-development/make-it-better) | v1.0.0 | Self-authored | Makes ONE high-impact improvement to frontend UI or backend code quality in a focused pass without bloat: picks the layer (frontend/UI, backend/logic, full-stack), keeps the change small, verifies with the existing tests or typechecks, and summarizes the upgrade in 3 bullet points. Explicit invocation only. |
+| [`repo-docs/`](./software-development/repo-docs) | v1.0.0 | Self-authored; follows Keep a Changelog, SemVer, Conventional Commits, and the Contributor Covenant | Audits, fixes and maintains a public GitHub repo's docs: README, `docs/`, CHANGELOG and release notes, and community files picked by project type. Four modes (full audit, after a code change, release, single task). Edits directly, commits locally without pushing, and reports. Bundles stdlib Python scripts that check links/anchors and scan for secrets and internal leaks. Agent-agnostic. |
 
 ## Install
 
@@ -30,6 +31,7 @@ npx skills add saadiqhorton/skills@production-python-code
 npx skills add saadiqhorton/skills@clone-multi-million-dollar-app
 npx skills add saadiqhorton/skills@concise-pr-description
 npx skills add saadiqhorton/skills@make-it-better
+npx skills add saadiqhorton/skills@repo-docs
 
 # Global — available across all projects (omit for project-local)
 npx skills add saadiqhorton/skills@workflow-selector -g

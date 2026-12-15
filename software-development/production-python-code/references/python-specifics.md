@@ -18,7 +18,7 @@ path.parent.mkdir(parents=True, exist_ok=True)
 # path = "data" + "/" + "subfolder" + "/" + "file.txt"  # breaks on Windows
 ```
 
-See [good_file_handler.py](examples/05_portability/good_file_handler.py).
+See [good_file_handler.py](../examples/05_portability/good_file_handler.py).
 
 ## Type hints (PEP 484)
 
@@ -32,7 +32,7 @@ def process(data: List[str]) -> Dict[str, int]:   # clear interface
 ```
 
 Hints make the interface self-documenting and give type checkers (mypy, pyright)
-something to verify. See [good_user_manager.py](examples/01_cohesion_srp/good_user_manager.py).
+something to verify. See [good_user_manager.py](../examples/01_cohesion_srp/good_user_manager.py).
 
 ## Data containers: `@dataclass`
 
@@ -54,8 +54,8 @@ class PaymentResult:
 ```
 
 `frozen=True` gives immutability that supports defensibility (#6). See
-[good_payment.py](examples/06_defensibility/good_payment.py) and
-[calculator.py](examples/07_maintainability_testability/good_calculator/calculator.py).
+[good_payment.py](../examples/06_defensibility/good_payment.py) and
+[calculator.py](../examples/07_maintainability_testability/good_calculator/calculator.py).
 
 ## Interfaces: `abc.ABC` / `typing.Protocol`
 
@@ -70,7 +70,7 @@ class Notifier(ABC):
 
 Consumers depend on `Notifier`, not on `EmailNotifier`/`SMSNotifier` — that is
 what makes injection and swapping work (#3, #4). See
-[notifier.py](examples/03_loose_coupling_modularity/good_notification/notifier.py).
+[notifier.py](../examples/03_loose_coupling_modularity/good_notification/notifier.py).
 
 ## Resources: context managers
 
@@ -99,8 +99,8 @@ api_url   = os.getenv("API_URL", "http://localhost:8000/api")
 ```
 
 No hard-coding of paths, hosts, or endpoints — env config makes the same code
-run in dev, staging, and prod. See [good_file_handler.py](examples/05_portability/good_file_handler.py)
-and [config_example.env](examples/05_portability/config_example.env).
+run in dev, staging, and prod. See [good_file_handler.py](../examples/05_portability/good_file_handler.py)
+and [config_example.env](../examples/05_portability/config_example.env).
 
 ## Money: `decimal.Decimal`, never float
 
@@ -111,7 +111,7 @@ amount = Decimal(str(raw_amount))   # exact; validate > 0 and <= limit
 ```
 
 Floats accumulate rounding errors; payment code must be exact. See
-[good_payment.py](examples/06_defensibility/good_payment.py).
+[good_payment.py](../examples/06_defensibility/good_payment.py).
 
 ## Design: pure functions, I/O at the edges
 
@@ -127,7 +127,7 @@ def add_and_log(a, b):  # impure: side effects make testing harder
 
 Pure computation is trivially unit-testable; logging, file writes, network, and
 time should be injected or wrapped at the boundary. See
-[good_calculator](examples/07_maintainability_testability/good_calculator/) — `Operations` is
+[good_calculator](../examples/07_maintainability_testability/good_calculator/) — `Operations` is
 pure; `CalculatorWithHistory` adds side effects around the pure core.
 
 ## Testing: unittest or pytest on the pure core
@@ -179,7 +179,7 @@ def _mask_account(account: str) -> str:
     return f"****-****-****-{account[-4:]}"         # never log full numbers/CVV
 ```
 
-See [good_payment.py](examples/06_defensibility/good_payment.py).
+See [good_payment.py](../examples/06_defensibility/good_payment.py).
 
 ## Simplicity idioms
 
@@ -190,4 +190,4 @@ greet_user(name, time_of_day)    # one parameterized fn — not 3 copies
 
 The good string utils are ~70 lines of functions; the bad version needed
 ~100+ lines of enums, ABCs, factories, and dead placeholders for the same
-behavior. See [good_string_utils.py](examples/08_simplicity_kiss_dry_yagni/good_string_utils.py).
+behavior. See [good_string_utils.py](../examples/08_simplicity_kiss_dry_yagni/good_string_utils.py).

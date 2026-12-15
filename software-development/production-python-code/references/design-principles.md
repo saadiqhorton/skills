@@ -23,7 +23,7 @@ them changes; it is hard to test, modify, or reuse individual pieces.
 **Ask yourself.** "Can I describe this class's purpose in one sentence without
 using 'and'?"
 
-**Demo:** [bad_user_manager.py](examples/01_cohesion_srp/bad_user_manager.py) (a `UserManager` that
+**Demo:** [bad_user_manager.py](../examples/01_cohesion_srp/bad_user_manager.py) (a `UserManager` that
 validates, persists, emails, and reports) vs `good_user_manager.py` (separate
 `EmailValidator`, `PasswordValidator`, `UserRepository`, `EmailService`,
 `UserActivityLogger`, orchestrated by `UserService`).
@@ -50,7 +50,7 @@ business rules, and break when the internal representation changes.
 
 **Ask yourself.** "If I change this internal implementation, will client code break?"
 
-**Demo:** [bad_bank_account.py](examples/02_encapsulation_abstraction/bad_bank_account.py) (balance set
+**Demo:** [bad_bank_account.py](../examples/02_encapsulation_abstraction/bad_bank_account.py) (balance set
 to -500, instant-millionaire, corrupted `transactions`) vs `good_bank_account.py`
 (validated `deposit`/`withdraw`, read-only `get_balance`, statement returns a copy,
 automatic audit trail via `Transaction`).
@@ -76,7 +76,7 @@ forces ripple edits when a dependency changes or a new variant is added.
 
 **Ask yourself.** "Can I test this component without instantiating half my system?"
 
-**Demo:** [bad_notification.py](examples/03_loose_coupling_modularity/bad_notification.py)
+**Demo:** [bad_notification.py](../examples/03_loose_coupling_modularity/bad_notification.py)
 (`OrderProcessor` hard-codes `EmailSender`) vs `good_notification/` (a `Notifier`
 ABC, `EmailNotifier`, `SMSNotifier`, `MultiNotifier`, and an `OrderProcessor`
 that takes any `Notifier` — swap email for SMS with zero processor changes).
@@ -104,7 +104,7 @@ class, and force edits to working code for every new feature.
 
 **Ask yourself.** "Can I add new functionality without editing existing code?"
 
-**Demo:** [bad_report.py](examples/04_reusability_extensibility/bad_report.py) (a `generate_report`
+**Demo:** [bad_report.py](../examples/04_reusability_extensibility/bad_report.py) (a `generate_report`
 method with text/CSV/HTML branches, each new format edits the method) vs
 `good_report.py` (`ReportFormatter` ABC with `TextFormatter`, `CSVFormatter`,
 `HTMLFormatter`, plus added-later `JSONFormatter` and `MarkdownFormatter` — new
@@ -130,7 +130,7 @@ dev/staging/prod or in tests with different configs.
 
 **Ask yourself.** "Will this work on Linux, Windows, and Mac?"
 
-**Demo:** [bad_file_handler.py](examples/05_portability/bad_file_handler.py) (hard-coded
+**Demo:** [bad_file_handler.py](../examples/05_portability/bad_file_handler.py) (hard-coded
 `C:\\Users\\John\\Documents`, `\\` separators, localhost DB/API) vs
 `good_file_handler.py` (`Config` from env vars with defaults, `pathlib` paths,
 env-swappable prod config) plus `config_example.env`.
@@ -160,7 +160,7 @@ data or hang; storing secrets (CVV, full card numbers) breaks PCI compliance.
 
 **Ask yourself.** "What's the worst that could happen with bad input?"
 
-**Demo:** [bad_payment.py](examples/06_defensibility/bad_payment.py) (accepts negative amounts,
+**Demo:** [bad_payment.py](../examples/06_defensibility/bad_payment.py) (accepts negative amounts,
 strings, missing CVV; logs CVV; debug on by default; returns `None` on error)
 vs `good_payment.py` (full fail-fast validation, safe defaults, masked account,
 immutable `PaymentResult`, exceptions chained and propagated).
@@ -190,7 +190,7 @@ fragile and hard to extend.
 
 **Ask yourself.** "Can I write a unit test for this without mocking 5 things?"
 
-**Demo:** [bad_calculator.py](examples/07_maintainability_testability/bad_calculator.py) (file I/O
+**Demo:** [bad_calculator.py](../examples/07_maintainability_testability/bad_calculator.py) (file I/O
 mixed into calculation, duplicated parse branches, `except:` swallowing) vs
 `good_calculator/` (`OperationParser`, pure `Operations`, thin `Calculator`,
 `CalculatorWithHistory`) with `test_calculator.py` (24 assertions across 4 test
@@ -224,7 +224,7 @@ features rot.
 - "Have I written this exact logic elsewhere?"
 - "Will I really need this feature?"
 
-**Demo:** [bad_string_utils.py](examples/08_simplicity_kiss_dry_yagni/bad_string_utils.py) (enum +
+**Demo:** [bad_string_utils.py](../examples/08_simplicity_kiss_dry_yagni/bad_string_utils.py) (enum +
 ABC + three transformer classes + factory + three duplicated greeting methods +
 unused future features + manual reversal loop) vs `good_string_utils.py` (four
 short functions, one parameterized greeting, `[::-1]` slicing, no dead code).

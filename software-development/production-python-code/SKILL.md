@@ -1,9 +1,10 @@
 ---
 name: production-python-code
 description: Write, review, and refactor production-grade Python using eight design principles — cohesion/SRP, encapsulation/abstraction, loose coupling/modularity, reusability/extensibility (Open/Closed), portability, defensibility (fail-fast, least privilege, safe defaults), maintainability/testability, and simplicity (KISS/DRY/YAGNI). Use when writing new Python classes or modules, reviewing a Python change for production readiness, refactoring legacy Python, or answering "is this ready for production" questions. Comes with verified references and runnable bad→good examples for every principle.
+license: MIT
 metadata:
   author: Saadiq Horton
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Production Python Code

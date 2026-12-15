@@ -1,23 +1,8 @@
 # Changelog
 
+All notable changes to this repo are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and each skill is versioned independently with [Semantic Versioning](https://semver.org/).
+
 ## [Unreleased]
-
-### Changed
-- **`concise-pr-description` v1.2.0** — slim `SKILL.md`; screenshots required only for visual changes
-  - Terminal output, log lines, exit codes, API responses, and test output may be fenced code blocks in Before/After
-  - Capture, annotate, and attach detail moved into `references/screenshots.md`
-  - Shorter skill `description`; ThePrimeagen credit is one line; dropped the 548-image / 101-PR stats notes
-  - `check-pr-body.sh` no longer warns that a Before/After with fenced code is missing screenshots
-- **Repo checks (CI)** — `.github/workflows/check.yml` runs `skills-ref validate` on every skill, shellcheck on every script, and `.github/scripts/check_repo.py`, which fails when a skill is missing from the README table or install list, CATEGORIES, or CHANGELOG, when the README version differs from `metadata.version`, when a PR adds no `[Unreleased]` entry, or when plan/archive files appear
-  - README, CATEGORIES, and CHANGELOG drop the prose those checks now enforce or that made no difference in a 9-run ablation (layout tree, add-a-skill and add-a-category checklists and guidance, install-scope table, duplicate versioning policy, Planned list)
-  - Frontmatter fixes found by the new checks: `clone-multi-million-dollar-app` now passes `skills-ref validate` (version/author moved under `metadata`, `platforms` folded into `compatibility`); `workflow-selector` and `production-python-code` gain `metadata.version`; `concise-pr-description` README gains its `npx skills add` line
-- **Install method** — switched from custom `install.sh` to the open [`skills`](https://github.com/vercel-labs/skills) CLI
-  - `npx skills add saadiqhorton/skills@<skill>` installs a single skill without cloning the repo
-  - Documents install scope: project-local is the default (no flag); use `-g` / `--global` for user-level installs
-  - Supports agent targeting (`-a`), listing (`-l`), and `--all`
-
-### Removed
-- **`install.sh`** — replaced by `npx skills`
 
 ### Added
 - **`repo-docs` v1.0.0** — new skill in `software-development/`
@@ -44,6 +29,30 @@
   - Writes, reviews, and refactors production-grade Python across eight design principles
   - Runnable bad → good examples for every principle
   - Verified against authoritative sources (Real Python, OWASP, Python docs) on 2026-02-03
+
+### Changed
+- **`concise-pr-description` v1.2.0** — slim `SKILL.md`; screenshots required only for visual changes
+  - Terminal output, log lines, exit codes, API responses, and test output may be fenced code blocks in Before/After
+  - Capture, annotate, and attach detail moved into `references/screenshots.md`
+  - Shorter skill `description`; ThePrimeagen credit is one line; dropped the 548-image / 101-PR stats notes
+  - `check-pr-body.sh` no longer warns that a Before/After with fenced code is missing screenshots
+- **Repo checks (CI)** — `.github/workflows/check.yml` runs `skills-ref validate` on every skill, shellcheck on every script, and `.github/scripts/check_repo.py`, which fails when a skill is missing from the README table or install list, CATEGORIES, or CHANGELOG, when the README version differs from `metadata.version`, when a PR adds no `[Unreleased]` entry, or when plan/archive files appear
+  - README, CATEGORIES, and CHANGELOG drop the prose those checks now enforce or that made no difference in a 9-run ablation (layout tree, add-a-skill and add-a-category checklists and guidance, install-scope table, duplicate versioning policy, Planned list)
+  - Frontmatter fixes found by the new checks: `clone-multi-million-dollar-app` now passes `skills-ref validate` (version/author moved under `metadata`, `platforms` folded into `compatibility`); `workflow-selector` and `production-python-code` gain `metadata.version`; `concise-pr-description` README gains its `npx skills add` line
+- **Install method** — switched from custom `install.sh` to the open [`skills`](https://github.com/vercel-labs/skills) CLI
+  - `npx skills add saadiqhorton/skills@<skill>` installs a single skill without cloning the repo
+  - Documents install scope: project-local is the default (no flag); use `-g` / `--global` for user-level installs
+  - Supports agent targeting (`-a`), listing (`-l`), and `--all`
+
+### Removed
+- **`install.sh`** — replaced by `npx skills`
+
+### Fixed
+- **`production-python-code` v1.0.1** — 35 links in `references/` pointed at `examples/...`; they now point one level up (`../examples/...`), where the examples live; adds `LICENSE` and `license: MIT`
+- **`concise-pr-description` v1.2.1** — README lists `scripts/asset-key.sh` and no longer refers to a test report that isn't in the repo
+- **`workflow-selector` v0.2.1** — adds `LICENSE` and `license: MIT` (README already said MIT)
+- **`clone-multi-million-dollar-app` v1.0.1** — adds the `LICENSE` its frontmatter and README already declared
+- **Repo `LICENSE`** — adds the MIT license the README states, so GitHub detects it
 
 ---
 

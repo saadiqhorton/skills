@@ -41,6 +41,7 @@ gives you a repeatable five-part loop:
 - `SKILL.md` — the full playbook: when to use, the four-phase seed prompt, the
   testing swarm, research-first rule, the own-the-software-layer lesson, honest
   economics, scoping to the boring 80%, a reference stack, and verification steps.
+- `LICENSE` — MIT
 
 ## License
 

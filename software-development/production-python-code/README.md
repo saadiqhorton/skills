@@ -24,6 +24,7 @@ npx skills add saadiqhorton/skills@production-python-code -g
   dirs, each with a README and runnable bad → good code
 - `references/` — deep-dive docs: design principles, code smells & fixes,
   Python specifics, and verified sources
+- `LICENSE` — MIT
 
 ## License
 

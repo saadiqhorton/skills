@@ -20,6 +20,13 @@
 - **`install.sh`** — replaced by `npx skills`
 
 ### Added
+- **`repo-docs` v1.0.0** — new skill in `software-development/`
+  - Audits, fixes and maintains a public GitHub repo's docs: README, `docs/`, CHANGELOG, release notes, and community files picked by project type
+  - Four modes: full audit, after a code change, release, single task
+  - Edits files directly, makes Conventional Commits locally without pushing, and ends with a detailed report
+  - Secrets found are removed from current files and flagged for rotation; never adds a LICENSE or invents contacts on its own
+  - Bundles stdlib Python scripts: `check_links.py` (links, images, anchors) and `scan_secrets.py` (masked secrets, internal leaks)
+  - Optional per-repo `.repo-docs.yml` config; passes `skills-ref validate`
 - **`make-it-better` v1.0.0** — new skill in `software-development/`
   - Makes ONE high-impact improvement to frontend UI or backend code quality per run, without bloat
   - Picks the layer automatically (frontend/UI, backend/logic, full-stack) or uses the layer/target the user named

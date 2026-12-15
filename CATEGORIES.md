@@ -3,7 +3,7 @@
 | Category | Domain | Examples |
 |---|---|---|
 | `agentic-dev/` | Building and orchestrating AI agents (Claude Code, dynamic workflows, multi-agent systems) | `workflow-selector/`, `clone-multi-million-dollar-app/` |
-| `software-development/` | Writing and reviewing production-grade code (Python, design principles, refactoring, PR descriptions, focused improvements) | `production-python-code/`, `concise-pr-description/`, `make-it-better/` |
+| `software-development/` | Writing and reviewing production-grade code (Python, design principles, refactoring, PR descriptions, focused improvements, repo docs) | `production-python-code/`, `concise-pr-description/`, `make-it-better/`, `repo-docs/` |
 | `devops/` | Homelab, infrastructure, deployment, monitoring | (planned) |
 | `finance/` | Personal finance, banking integrations, transaction tracking | (planned) |
 | `productivity/` | Note-taking, kanban, daily workflows | (planned) |

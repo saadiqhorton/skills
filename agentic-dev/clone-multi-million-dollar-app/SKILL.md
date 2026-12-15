@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any coding agent (Codex, Claude Code, Cursor, OpenCode, Gemini) on Linux, macOS, or Windows.
 metadata:
   author: Saadiq Horton (saadiqhorton), Hermes Agent
-  version: "1.0.0"
+  version: "1.0.1"
   tags: "strategy, open-source, saas, ai-agents, product"
 ---
 

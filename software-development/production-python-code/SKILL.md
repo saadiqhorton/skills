@@ -4,7 +4,7 @@ description: Write, review, and refactor production-grade Python using eight des
 license: MIT
 metadata:
   author: Saadiq Horton
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Production Python Code

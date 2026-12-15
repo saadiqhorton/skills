@@ -4,7 +4,7 @@ description: Use when a task may benefit from a Claude Code dynamic workflow but
 license: MIT
 metadata:
   author: Saadiq Horton
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Workflow Selector

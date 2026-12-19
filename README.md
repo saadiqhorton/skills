@@ -48,6 +48,63 @@ npx skills add saadiqhorton/skills --all
 
 Requires Node.js (for `npx`). See the [skills CLI docs](https://github.com/vercel-labs/skills) for more options (`--copy`, `--yes`, multi-agent install, etc.).
 
+### Install as a plugin
+
+The repo also ships plugin and marketplace manifests, so each harness can install the skills with its own plugin system. Details and sources: [`PLUGIN-MANIFESTS.md`](./PLUGIN-MANIFESTS.md).
+
+**Any agent (skills CLI)**
+
+```bash
+npx skills add saadiqhorton/skills --all
+```
+
+<!-- harness:start -->
+**Claude Code** — one plugin per skill
+
+```text
+/plugin marketplace add saadiqhorton/skills
+/plugin install repo-docs@saadiqhorton-skills
+```
+
+**Cursor** — one plugin per skill. The manifest follows Cursor's documented marketplace format; it has not been installed in Cursor yet.
+
+In Customize, choose From GitHub Repository and enter `saadiqhorton/skills`, then install the skills you want. On Teams and Enterprise plans, an admin can import the repo as a team marketplace instead.
+
+**Codex** — all skills as one plugin, `saadiq-skills`
+
+```bash
+codex plugin marketplace add saadiqhorton/skills
+codex plugin add saadiq-skills@saadiqhorton-skills
+```
+
+Or add the marketplace, then install from `/plugins` in Codex.
+
+**Gemini CLI** — all skills as one extension
+
+```bash
+gemini extensions install https://github.com/saadiqhorton/skills
+```
+
+To install one category without the extension: `gemini skills install https://github.com/saadiqhorton/skills --path software-development`.
+
+**OpenCode** — no plugin format for skills; point the `skills` setting at the category folders in a clone of this repo
+
+```json
+{
+  "skills": ["/path/to/skills/agentic-dev", "/path/to/skills/software-development"]
+}
+```
+
+**GitHub Copilot** — all skills as one plugin, `saadiq-skills`
+
+```bash
+copilot plugin marketplace add saadiqhorton/skills
+copilot plugin install saadiq-skills@saadiqhorton-skills
+```
+<!-- harness:end -->
+
+Any harness can also use the skills CLI above, which works the same everywhere.
+
 ## Versioning
 
 Each skill is versioned independently using [semver](https://semver.org/):

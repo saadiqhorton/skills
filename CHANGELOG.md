@@ -5,6 +5,13 @@ All notable changes to this repo are documented here. The format is based on [Ke
 ## [Unreleased]
 
 ### Added
+- **Plugin manifests** for installing the skills through each harness's own plugin system
+  - Claude Code and Cursor: `.claude-plugin/marketplace.json` and `.cursor-plugin/marketplace.json`, one plugin per skill, versions matching each `metadata.version`
+  - Codex: `.codex-plugin/plugin.json` (one `saadiq-skills` plugin whose `skills` lists the category folders) and the repo marketplace `.agents/plugins/marketplace.json`
+  - GitHub Copilot: `.github/plugin/marketplace.json`; Gemini CLI: `gemini-extension.json`; both read skills through `skills/<name>` symlinks to the category folders
+  - OpenCode has no skill plugin format; its `skills` setting takes the category folders directly
+  - CI (`check_plugins.py`) checks the manifests parse, list every skill, point at paths that exist, and keep versions in sync; `sync_plugins.py` registers a new skill in one command
+  - README gets an "Install as a plugin" section per harness; `PLUGIN-MANIFESTS.md` records the layout, sources, and what was tested live
 - **`repo-docs` v1.0.0** — new skill in `software-development/`
   - Audits, fixes and maintains a public GitHub repo's docs: README, `docs/`, CHANGELOG, release notes, and community files picked by project type
   - Four modes: full audit, after a code change, release, single task

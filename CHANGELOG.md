@@ -9,7 +9,7 @@ All notable changes to this repo are documented here. The format is based on [Ke
   - Gives a coding agent automated checks it can run itself so it catches its own mistakes before asking for a review
   - Five rules a usable check must meet (one step, clear pass/fail, useful failure message, deterministic, fast)
   - Workflow: audit existing checks, make one pass command, end-to-end tests as an agent-proof contract, exact-expectation unit and integration rules, property-based tests, TLA+ specs checked with TLC, only where timing matters, protecting tests from the agent with hooks and CI
-  - Bundles `references/hooks.md` (test-protection and gate hooks) and `references/examples.md` (gate script, Playwright skeleton, fast-check property); passes `skills-ref validate`
+  - Bundles harness-neutral scripts (`protect-tests.sh`, `run-gate.sh`, per-harness adapters, a git pre-commit hook), `references/hooks.md` (per-harness wiring and the git/CI/review fallback), and `references/examples.md` (gate script, Playwright skeleton, fast-check property); passes `skills-ref validate`
 - **`repo-docs` v1.0.0** — new skill in `software-development/`
   - Audits, fixes and maintains a public GitHub repo's docs: README, `docs/`, CHANGELOG, release notes, and community files picked by project type
   - Four modes: full audit, after a code change, release, single task

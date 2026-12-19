@@ -1,16 +1,48 @@
-# Test-protection hooks
+# Hooks and harness wiring
 
-Checked against the Claude Code hooks reference (https://code.claude.com/docs/en/hooks), the Codex hooks docs (https://developers.openai.com/codex/hooks), and the hooks docs served at https://cursor.com/docs/agent/hooks, on 2026-12-19.
+Two jobs:
+1. **Protect tests:** stop the agent changing protected test paths without approval.
+2. **Run the gate:** when the agent finishes a turn, run the one gate command and send it back to fix failures.
 
-Turn on the protect-tests hook only after the suite exists. Before that it interrupts every new test.
+The logic lives in two harness-neutral scripts:
+- `scripts/protect-tests.sh PATH...` (or `--patch FILE|-`, or `--staged`): exits 2 if a path is a protected test, 0 otherwise. Patterns can be overridden with `PROTECT_TESTS_PATTERNS`; `ALLOW_PROTECTED_TEST_EDITS=1` allows protected paths.
+- `scripts/run-gate.sh [GATE COMMAND]`: runs the gate (argument, else `$GATE_CMD`, else the first line of `.agent-gate` in the repo root, else `npm run check`). Exits with the gate's status and prints the last 40 lines of a failure to stderr.
+
+Thin adapters in `scripts/adapters/` read each harness's hook JSON on stdin and call those two scripts. `scripts/adapters/json-field.sh` reads JSON fields with `jq`, or `python3` if `jq` is missing.
+
+Turn on test protection only after the suite exists. Before that it interrupts every new test.
+
+## Install the scripts in a project
+
+From the installed skill folder:
+
+```bash
+mkdir -p tools/agent-verification
+cp -R <skill-dir>/scripts tools/agent-verification/
+chmod +x tools/agent-verification/scripts/*.sh tools/agent-verification/scripts/adapters/*
+echo "<your gate command>" > .agent-gate
+```
+
+Commit `tools/agent-verification/` and `.agent-gate` so every harness and CI use the same scripts.
+
+## Universal fallback: works in every harness
+
+Use this everywhere, and always where a harness cannot block edits before they happen.
+
+1. **Git pre-commit hook.** Rejects commits that change protected test paths unless `ALLOW_PROTECTED_TEST_EDITS=1`, then runs the gate.
+   ```bash
+   git config core.hooksPath tools/agent-verification/scripts/adapters
+   ```
+   `core.hooksPath` is local config, so each clone sets it once. If the repo already uses `.git/hooks/pre-commit` or a hook manager, call `tools/agent-verification/scripts/adapters/pre-commit` from that hook instead.
+   Limit: `git commit --no-verify` skips it, and an agent that never commits never hits it. That is why CI and review matter too.
+2. **CI runs the gate** on every pull request, as a required check.
+3. **Review of test-path changes.** Add the test paths to `CODEOWNERS`, and require code-owner review or manual review on pull requests that touch them. Look for removed, weakened, or skipped assertions.
+
+A harness hook only sees that harness's own editing tools. A shell command can still change a file, so the fallback applies even where hooks work.
 
 ## Claude Code
 
-Both snippets go in `.claude/settings.json`. Merge the `hooks` keys if the file already has hooks.
-
-### 1. Protect tests: PreToolUse on Edit|Write
-
-`MultiEdit` does not exist in current Claude Code: the docs and tools reference list no `MultiEdit` tool; the file-editing tools are `Edit`, `Write`, and `NotebookEdit`. So the matcher is `Edit|Write`, which the docs give as an exact-match list. Add `|NotebookEdit` only if the repo keeps tests in notebooks.
+Docs: https://code.claude.com/docs/en/hooks and https://code.claude.com/docs/en/hooks-guide (the guide's "Block edits to protected files" example uses exit 2).
 
 `.claude/settings.json`:
 
@@ -23,52 +55,17 @@ Both snippets go in `.claude/settings.json`. Merge the `hooks` keys if the file 
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/protect-tests.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/tools/agent-verification/scripts/adapters/claude-protect.sh"
           }
         ]
       }
-    ]
-  }
-}
-```
-
-`.claude/hooks/protect-tests.sh` (needs `jq`; `chmod +x` it). Edit the `PROTECTED` pattern to the repo's test and e2e paths:
-
-```bash
-#!/usr/bin/env bash
-# Ask before the agent edits a protected test path.
-PROTECTED='(^|/)(tests?|e2e)/|\.(test|spec)\.[cm]?[jt]sx?$|(^|/)test_[^/]*\.py$|_test\.py$'
-
-FILE=$(jq -r '.tool_input.file_path // ""')
-if [ -n "$FILE" ] && printf '%s' "$FILE" | grep -Eq "$PROTECTED"; then
-  jq -n '{
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: "ask",
-      permissionDecisionReason: "This file is a protected test. Ask the user before changing it."
-    }
-  }'
-fi
-exit 0
-```
-
-`"ask"` prompts the user, which matches "without asking". Use `"deny"` to block outright. With no match the script prints nothing and exits 0, so the normal permission flow applies.
-
-Limits: the hook sees only `Edit` and `Write`. A shell command (`sed`, a redirect) or another tool can still change the file, so keep CI and required review on pull requests that touch these paths.
-
-### 2. Run the gate: Stop
-
-`.claude/settings.json`:
-
-```json
-{
-  "hooks": {
+    ],
     "Stop": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/run-gate.sh",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/tools/agent-verification/scripts/adapters/stop-gate.sh claude",
             "timeout": 600
           }
         ]
@@ -78,43 +75,148 @@ Limits: the hook sees only `Edit` and `Write`. A shell command (`sed`, a redirec
 }
 ```
 
-`.claude/hooks/run-gate.sh`. `GATE` is the one gate command, or the key flows if the full suite is too slow for every turn (leave the rest to CI):
-
-```bash
-#!/usr/bin/env bash
-GATE="npm run check"
-INPUT=$(cat)
-
-# Already continuing because of this hook: do not loop.
-if [ "$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false')" = "true" ]; then
-  exit 0
-fi
-
-cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
-if OUT=$(bash -c "$GATE" 2>&1); then
-  exit 0
-fi
-
-jq -n --arg reason "$GATE failed. Fix it before finishing:
-$(printf '%s' "$OUT" | tail -n 40)" \
-  '{decision: "block", reason: $reason}'
-```
-
-Why it is written this way, from the docs:
-- `decision: "block"` stops Claude from stopping; `reason` tells it why to continue.
-- `stop_hook_active` is `true` when the turn already continued because of a Stop hook. Skipping then avoids looping on a failure the agent cannot fix. Claude Code also caps consecutive continuations at 8.
-- A Stop hook that exits 2 with blank stdout is treated as a missing script when stderr says `No such file` or `can't open`. So the script reports failure with JSON and exit 0, not exit 2.
+- `PreToolUse` runs before `Edit` and `Write`, and receives `tool_input.file_path` (always absolute). `MultiEdit` is not a current Claude Code tool; the file-editing tools are `Edit`, `Write`, and `NotebookEdit`.
+- `claude-protect.sh` exits 2 on a protected path. Exit 2 blocks the tool call, and stderr is the reason Claude sees.
+- `Stop` runs when Claude finishes responding. `stop-gate.sh claude` exits 0 when the gate passes or when `stop_hook_active` is true, so it does not loop. On failure it prints `{"decision": "block", "reason": "..."}`, which keeps Claude working and gives it the failure.
+- `"${CLAUDE_PROJECT_DIR}"` is the directory the session started in.
 
 ## Codex
 
-Codex has hooks with the same events. `PreToolUse` can block `apply_patch`, which matchers can also name `Edit` or `Write`; for `apply_patch`, the patch text is in `tool_input.command`. Deny with the same `permissionDecision: "deny"` output or exit 2. Its `Stop` hook continues the turn on `{"decision": "block", "reason": "..."}` and sends `stop_hook_active`. Put them in `.codex/hooks.json` (trusted projects) or `[hooks]` in `config.toml`.
+Docs: https://developers.openai.com/codex/hooks
 
-One line: reuse both Claude Code scripts from `.codex/hooks.json` with `PreToolUse` matcher `apply_patch`, after changing the protect script to scan `tool_input.command` for protected paths.
+Codex has hooks with the same three levels (event, matcher group, handlers with `type: "command"`). Project hooks go in `.codex/hooks.json` in trusted projects, or inline under `[hooks]` in `config.toml`. Hooks are on by default.
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel)\"/tools/agent-verification/scripts/adapters/codex-protect.sh"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel)\"/tools/agent-verification/scripts/adapters/stop-gate.sh codex",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- File edits go through `apply_patch`; matchers can also name it `Edit` or `Write`. The patch text is in `tool_input.command`, so `codex-protect.sh` checks the paths in its `*** Update File:`-style headers.
+- `PreToolUse` is denied with exit 2 plus stderr, or with `permissionDecision: "deny"`.
+- `Stop` continues the turn on `{"decision": "block", "reason": "..."}` and sends `stop_hook_active`.
 
 ## Cursor
 
-Cursor hooks live in `.cursor/hooks.json` with `"version": 1`. `preToolUse` fires before any tool and can return `{"permission": "deny"}`; `stop` can return `followup_message` to continue, and takes `loop_limit`.
+Docs: https://cursor.com/docs/agent/hooks (redirects to the Cursor hooks page at docs.grok.com).
 
-One line: a `preToolUse` hook that denies edits whose input path matches the protected paths, plus a `stop` hook that runs the gate and returns a `followup_message` when it fails.
+Config: `.cursor/hooks.json` with `"version": 1`.
 
-If hooks are unavailable in either agent, rely on CI running the gate command and on required review of pull requests that change test paths.
+- **Protect tests:** `preToolUse` runs before any tool, including Write, and can block with `{"permission": "deny"}` or exit 2. But the documented `preToolUse` input example is a Shell call, and the docs do not show where a file edit's path appears. `afterFileEdit` does carry `file_path`, but it runs after the edit, so it cannot block it. Because the path field is not documented, this skill ships no Cursor protect adapter. Use the pre-commit hook, CI, and review.
+- **Run the gate:** `stop` runs when the agent loop ends and can return `{"followup_message": "..."}` to continue. Its input has `loop_count`.
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      {
+        "command": "./tools/agent-verification/scripts/adapters/cursor-stop.sh",
+        "loop_limit": 3
+      }
+    ]
+  }
+}
+```
+
+`cursor-stop.sh` exits 0 when `loop_count` is above 0, so it asks for at most one retry per turn.
+
+## Gemini CLI
+
+Docs: https://geminicli.com/docs/hooks/ and https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md ; tool argument keys: https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/tools.md
+
+`.gemini/settings.json`:
+
+```json
+{
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "write_file|replace",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$GEMINI_PROJECT_DIR/tools/agent-verification/scripts/adapters/gemini-protect.sh"
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$GEMINI_PROJECT_DIR/tools/agent-verification/scripts/adapters/stop-gate.sh gemini"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- `write_file` and `replace` take `file_path`. `gemini-protect.sh` denies with `{"decision": "deny", "reason": "..."}` and exit 0.
+- `AfterAgent` runs when the agent loop ends. `decision: "deny"` rejects the response and forces a retry, and the input includes `stop_hook_active`.
+- Gemini's hook `timeout` is in milliseconds.
+
+## OpenCode
+
+Docs: https://opencode.ai/docs/plugins/ , https://opencode.ai/docs/build/plugins/server , and the V1 plugin docs at https://opencode.ai/v1/docs/plugins/
+
+OpenCode uses JavaScript/TypeScript plugins, not stdin hook scripts. Local plugins load from `.opencode/plugins/`.
+- Current server plugins register `await ctx.tool.hook("execute.before", (event) => { ... })`, where `event.tool` names the tool. V1 plugins return a `"tool.execute.before"` hook, and V1's example blocks an action by throwing an error.
+- The docs do not show the edit tool's input shape in the current plugin API, so this skill ships no OpenCode plugin. Use the pre-commit hook, CI, and review.
+
+## GitHub Copilot (CLI and cloud agent)
+
+Docs: https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-hooks and https://docs.github.com/en/copilot/reference/hooks-reference
+
+Repository hooks go in `.github/hooks/*.json`, with `"version": 1`.
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "./tools/agent-verification/scripts/adapters/copilot-protect.sh",
+        "timeoutSec": 15
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "./tools/agent-verification/scripts/adapters/stop-gate.sh copilot",
+        "timeoutSec": 600
+      }
+    ]
+  }
+}
+```
+
+- `preToolUse` can deny a tool call, including `edit` and `create`. With the camelCase event name, the input has `toolName` and `toolArgs`, and `toolArgs` is typed as unknown. `copilot-protect.sh` looks for `path`, `filePath`, or `file_path` inside `toolArgs`; if none is present it does not block, and the fallback applies. Deny with `{"permissionDecision": "deny", "permissionDecisionReason": "..."}`. Exit 2 also denies `preToolUse`.
+- `agentStop` forces another turn on `{"decision": "block", "reason": "..."}`, and its input includes `stop_hook_active`.

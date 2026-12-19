@@ -2,7 +2,7 @@
 name: agent-verification
 description: Set up automated checks a coding agent can run itself, so it catches and fixes its own mistakes before asking for review — typecheck, lint, build, unit, integration, end-to-end, property-based tests, and TLA+ specs for concurrency. Use when setting up a repo for agent-driven work, when an agent stops as soon as code "looks correct", when you cannot review every diff, when the agent wrote both the code and its tests, when tests pass but the bug still ships, when adding end-to-end or Playwright tests, when tests are flaky, when you want to stop the agent editing tests, or when setting up test-protection hooks. Not for writing a single unit test for one change — use a TDD skill.
 license: MIT
-compatibility: Any coding agent (Claude Code, Codex, Cursor, OpenCode, Gemini). Node.js for the fast-check and Playwright examples. Hook snippets target Claude Code, with Codex and Cursor notes.
+compatibility: Any coding agent (Claude Code, Codex, Cursor, OpenCode, Gemini CLI, GitHub Copilot). Node.js for the fast-check and Playwright examples. Per-harness hook wiring and a git/CI fallback in references/hooks.md.
 metadata:
   author: Saadiq Horton
   version: "1.0.0"
@@ -89,11 +89,12 @@ Skip it when one process owns the state.
 
 ### 7. Protect the checks from the agent
 
-Instructions in `AGENTS.md` can be skipped; make the protections mechanical where the harness allows. Snippets and Codex/Cursor notes: [references/hooks.md](references/hooks.md).
+Instructions in `AGENTS.md` can be skipped; enforce the protections mechanically. Per-harness wiring, doc links, and scripts: [references/hooks.md](references/hooks.md).
 
-- Turn on the protect-tests hook only after the suite exists; before that it interrupts every new test.
-- A hook only covers file-editing tools; a shell command can still edit a file. So also require human review on pull requests that touch the test or e2e paths, and run the gate command in CI.
-- Run the fast checks on every turn, the full e2e suite in CI.
+- Turn on test protection only after the suite exists; before that it interrupts every new test.
+- Where the harness can run a hook before a file edit, block or flag edits to the test and e2e paths. A hook sees only that harness's editing tools, and a shell command can still change a file.
+- Always add the harness-neutral fallback: a git pre-commit hook that rejects unapproved changes to protected test paths and runs the gate, the gate command as a required CI check, and required review (CODEOWNERS) on pull requests that touch test paths.
+- Run the fast checks at the end of every turn where the harness supports it, and the full e2e suite in CI.
 - When reviewing test changes, check whether any assertion was removed, weakened, or skipped.
 
 ### 8. Record and report

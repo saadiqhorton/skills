@@ -39,7 +39,8 @@ Invoke it when you're setting up a repo for agent work, or when an agent keeps s
 ## Contents
 
 - `SKILL.md` — the five properties of a check that agents can trust and the eight-step workflow
-- `references/hooks.md` — Claude Code hook snippets that protect tests and run the gate, with Codex and Cursor notes
+- `references/hooks.md` — per-harness wiring (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, GitHub Copilot) and the git pre-commit, CI, and review fallback
+- `scripts/` — harness-neutral `protect-tests.sh` and `run-gate.sh`, plus `adapters/` for each harness and a `pre-commit` hook
 - `references/examples.md` — a one-command gate script, a Playwright test skeleton with a seeded fixture, and a paired fast-check property
 - `LICENSE` — MIT
 - `README.md` — this file

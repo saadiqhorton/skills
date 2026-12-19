@@ -35,7 +35,7 @@ All notable changes to this repo are documented here. The format is based on [Ke
   - Output prompt is now plain wording (`Run as a multi-agent workflow: ...`, `Stop only when: ...`, `Repeat every ...`); the `ultracode:` form, `/workflows`, and saving with `s` are kept in a marked Claude Code section
   - New `references/harnesses.md`: how Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and GitHub Copilot run several agents, with doc links, plus a step-by-step fallback for any agent
   - Validator path in the README is `<skill-dir>/scripts/validate.py` instead of `.claude/skills/...`; `CLAUDE.md` and `AskUserQuestion` references now name the portable equivalent
-  - Adds `compatibility` frontmatter; templates unchanged apart from a marked header comment
+  - Adds `compatibility` frontmatter; templates unchanged apart from marked header comments (whole file for `session-rule-miner.js`)
 - **`make-it-better` v1.0.1** — README invocation works in any harness: name the skill in your request, with per-harness forms in a marked table; notes that `disable-model-invocation` is also documented by Cursor and OpenCode, and that Codex uses `allow_implicit_invocation`
 - **`concise-pr-description` v1.2.2** — README adds naming the skill as the harness-neutral way to call it, fills in GitHub Copilot skill locations, and marks its per-harness tables
 - **`clone-multi-million-dollar-app` v1.0.2** — SKILL.md puts the Codex and Claude Code plan comparison on one line (no behavior change)

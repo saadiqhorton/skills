@@ -18,7 +18,7 @@ from pathlib import Path
 # Terms tied to one harness. Extend when a new harness-only term shows up.
 TERMS = [
     (re.compile(r"\bClaude(?: Code)?\b"), "Claude"),
-    (re.compile(r"(?<![\w/])(?:~|\$HOME)?/?\.claude\b"), ".claude path"),
+    (re.compile(r"(?:^|[^\w.-])(?:~|\$HOME)?(?:[\w.-]+/)*\.claude(?![\w-])"), ".claude path"),
     (re.compile(r"\bCLAUDE\.md\b"), "CLAUDE.md"),
     (re.compile(r"\$\{?CLAUDE_[A-Z_]+"), "CLAUDE_* variable"),
     (re.compile(r"\$ARGUMENTS\b"), "$ARGUMENTS"),
@@ -62,20 +62,33 @@ def scan_file(path, allowed):
     section = []
     sections = []
     for n, text in enumerate(lines, 1):
-        if START.search(text):
-            in_section = True
+        starts, ends = bool(START.search(text)), bool(END.search(text))
+        if starts and in_section:
+            findings.append((n, "repeated harness:start",
+                             "a second harness:start before harness:end; close the first section first"))
+            sections.append(section)
             section = []
             continue
-        if END.search(text):
+        if starts:
+            in_section = True
+            section = []
+            if ends:  # one-line section: start and end on the same line
+                sections.append([(n, text)])
+                in_section = False
+            continue
+        if ends:
             if in_section:
                 sections.append(section)
+            else:
+                findings.append((n, "harness:end without harness:start", "end marker with no open section"))
             in_section = False
             continue
         if in_section:
             section.append((n, text))
             continue
         hit = next((label for rx, label in TERMS if rx.search(text)), None)
-        if hit and not OTHER_HARNESS.search(text) and not PORTABLE.search(text) and f"{path}:{n}" not in allowed:
+        if (hit and not OTHER_HARNESS.search(text) and not PORTABLE.search(text)
+                and f"{path}:{n}" not in allowed):
             findings.append((n, hit, text.strip()))
     if in_section:
         findings.append((len(lines), "unclosed harness:start",

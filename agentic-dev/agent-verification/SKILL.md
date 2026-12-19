@@ -2,7 +2,7 @@
 name: agent-verification
 description: Set up automated checks a coding agent can run itself, so it catches and fixes its own mistakes before asking for review — typecheck, lint, build, unit, integration, end-to-end, property-based tests, and TLA+ specs for concurrency. Use when setting up a repo for agent-driven work, when an agent stops as soon as code "looks correct", when you cannot review every diff, when the agent wrote both the code and its tests, when tests pass but the bug still ships, when adding end-to-end or Playwright tests, when tests are flaky, when you want to stop the agent editing tests, or when setting up test-protection hooks. Not for writing a single unit test for one change — use a TDD skill.
 license: MIT
-compatibility: Any coding agent (Claude Code, Codex, Cursor, OpenCode, Gemini CLI, GitHub Copilot). Node.js for the fast-check and Playwright examples. Per-harness hook wiring and a git/CI fallback in references/hooks.md.
+compatibility: Any coding agent (Claude Code, Codex, Cursor, OpenCode, Gemini CLI, GitHub Copilot); OpenCode is fallback only (git pre-commit, CI, CODEOWNERS). Node.js for the fast-check and Playwright examples. Per-harness hook wiring and a git/CI fallback in references/hooks.md.
 metadata:
   author: Saadiq Horton
   version: "1.0.0"
@@ -36,7 +36,7 @@ Start with type checkers, linters, and builds: they already meet all five. They 
 
 Read `AGENTS.md` / `CLAUDE.md`, manifests (`package.json`, `pyproject.toml`, `Makefile`, ...), CI config, and test folders. For each check (typecheck, lint, format, build, unit, integration, e2e), record the exact command, whether it passes now, and which of the five rules it breaks. Note what is missing: no type check, no test script, flaky tests, tests skipped in CI. Write it as the table in step 8.
 
-Then make **one** gate command run everything an agent must pass (`npm test`, `make check`, `./scripts/check.sh`; sample in [references/examples.md](references/examples.md)). If none exists, add one and record it in `AGENTS.md`: "Before you finish, run `<command>`."
+Then make **one** gate command run everything an agent must pass (`npm test`, `make check`, `./scripts/check.sh`; sample in [references/examples.md](references/examples.md)). If none exists, add one. Write that command as the first line of `.agent-gate` in the repo root; that file is the single source of the gate command for the hooks, the pre-commit hook, and CI. In `AGENTS.md`, point to it: "Before you finish, run the command in `.agent-gate`".
 
 Small diffs: until the critical paths have tests you trust, keep each change small and review the diff, or ask the agent to write the tests before the code.
 
@@ -63,7 +63,7 @@ An agent that writes both the implementation and its test can misread the requir
 
 - **Give exact inputs and outputs**: "a $75.00 order pays $4.99 shipping; a $75.01 order ships free".
 - **Test first, watch it fail.** If a new test never failed, it is not checking anything.
-- **Reproduction test before a fix.**
+- **Reproduction test before a fix, and watch it fail first.**
 - **Integration tests use real services** where possible — a real database in a container catches bad queries and missing constraints that a mock hides. Mock only what you cannot control (a payment provider), and prefer its test mode.
 - **Never weaken a test to make it pass**; ask the user first.
 
@@ -93,7 +93,9 @@ Instructions in `AGENTS.md` can be skipped; enforce the protections mechanically
 
 - Turn on test protection only after the suite exists; before that it interrupts every new test.
 - Where the harness can run a hook before a file edit, block or flag edits to the test and e2e paths. A hook sees only that harness's editing tools, and a shell command can still change a file.
-- Always add the harness-neutral fallback: a git pre-commit hook that rejects unapproved changes to protected test paths and runs the gate, the gate command as a required CI check, and required review (CODEOWNERS) on pull requests that touch test paths.
+- Protect the gate itself, not only the tests. By default the guard also covers `.agent-gate`, the copied `agent-verification/scripts/` folder, every harness hook config (`.claude/settings*.json`, `.codex/hooks.json`, `.codex/config.toml`, `.gemini/settings.json`, `.github/hooks/`, `.cursor/hooks.json`, `.opencode/plugins/`), and `CODEOWNERS`. If `.agent-gate` names a script in the repo, that script is protected too. Add `package.json`, test runner configs (`playwright.config.ts`, `vitest.config.ts`, ...), and any other gate script to `.agent-protect`, one regex per line.
+- Always add the harness-neutral fallback: a git pre-commit hook that rejects unapproved changes to protected paths and runs the gate, the gate command as a required CI check, and required review (CODEOWNERS) on pull requests that touch protected paths.
+- The pre-commit hook only slows the agent down: the agent can set `ALLOW_PROTECTED_TEST_EDITS=1` or commit with `--no-verify`. The real enforcement is the required CI check plus `CODEOWNERS`.
 - Run the fast checks at the end of every turn where the harness supports it, and the full e2e suite in CI.
 - When reviewing test changes, check whether any assertion was removed, weakened, or skipped.
 
@@ -108,7 +110,7 @@ Write the report to an `## Agent verification` section in `AGENTS.md`, or to `do
 |---|---|---|---|---|
 | typecheck | `...` | yes / no | none | ... |
 
-Gate command: `<command>`
+Gate command: the first line of `.agent-gate`
 Journeys covered: <list, approved by the user on YYYY-MM-DD>
 Protected paths: <test/e2e paths the agent must not edit>
 ```
@@ -119,4 +121,4 @@ Break the gate on purpose too: introduce a known failure and confirm the command
 
 ## What still needs a human
 
-A passing suite says the expected flows work. It cannot say whether the feature is worth building, whether the UI is right, whether the code will be maintainable, or whether it is safe. Those calls stay with the user, along with approving the journey list and the properties. Until the critical paths have tests you trust, keep each change small and review the diff, or ask the agent to write the tests before the code.
+A passing suite says the expected flows work. It cannot say whether the feature is worth building, whether the UI is right, whether the code will be maintainable, or whether it is safe. Those calls stay with the user, along with approving the journey list and the properties.

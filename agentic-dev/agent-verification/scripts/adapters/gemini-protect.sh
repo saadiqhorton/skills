@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
 # gemini-protect.sh - Gemini CLI BeforeTool adapter (matcher write_file|replace).
 # Reads tool_input.file_path. On a protected path prints {"decision":"deny"} and exits 0.
+# Fails closed: unreadable input, or input without tool_input.file_path, denies.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 INPUT=$(cat)
+deny() { "$HERE/json-emit.sh" decision deny reason "$1"; exit 0; }
 if ! FILE=$(printf '%s' "$INPUT" | "$HERE/json-field.sh" tool_input file_path); then
-  echo '{"decision":"deny","reason":"Blocked: can'"'"'t read hook input"}'
-  exit 0
+  deny "Blocked: can't read hook input"
 fi
-[ -z "$FILE" ] && exit 0
+[ -z "$FILE" ] && deny "Blocked: hook input has no tool_input.file_path"
 if MSG=$("$HERE/../protect-tests.sh" "$FILE" 2>&1); then exit 0; fi
-if command -v jq >/dev/null 2>&1; then
-  jq -n --arg r "$MSG" '{decision: "deny", reason: $r}'
-else
-  printf '%s' "$MSG" | python3 -c 'import json,sys; print(json.dumps({"decision": "deny", "reason": sys.stdin.read().strip()}))'
-fi
-exit 0
+deny "$MSG"

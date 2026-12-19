@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# run.sh - regression tests for the agent-verification scripts.
+# Usage: bash scripts/tests/run.sh
+# Needs git and bash; jq or python3 for the JSON adapters.
+set -uo pipefail
+SCRIPTS=$(cd "$(dirname "$0")/.." && pwd)
+A="$SCRIPTS/adapters"
+unset CLAUDE_PROJECT_DIR GEMINI_PROJECT_DIR GATE_ROOT GATE_CMD PROTECT_TESTS_PATTERNS ALLOW_PROTECTED_TEST_EDITS
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+pass=0; fail=0
+ok()  { pass=$((pass+1)); echo "ok   - $1"; }
+bad() { fail=$((fail+1)); echo "FAIL - $1"; [ -n "${2:-}" ] && printf '       %s\n' "$2"; }
+
+# Repo whose parent folders are named "tests", to catch absolute-path matching bugs.
+REPO="$TMP/home/u/tests/myapp"
+mkdir -p "$REPO/src/deep" "$REPO/tests" "$REPO/spec" "$REPO/tools"
+cd "$REPO" || exit 1
+git init -q
+git config user.email t@example.com; git config user.name t
+echo 'export const x = 1;' > src/index.ts
+echo 'test a' > tests/a.test.ts
+echo 'spec' > spec/login_spec.rb
+echo 'grep -qx OK state.txt' > .agent-gate
+echo OK > state.txt
+git add -A && git commit -qm init
+
+# expect_exit NAME EXPECTED CMD...
+expect_exit() {
+  local name=$1 want=$2; shift 2
+  local out rc
+  out=$("$@" 2>&1); rc=$?
+  if [ "$rc" -eq "$want" ]; then ok "$name"; else bad "$name" "exit $rc, want $want: $out"; fi
+}
+# expect_contains NAME NEEDLE CMD...  (stdin passes through)
+expect_out() {
+  local name=$1 needle=$2; shift 2
+  local out
+  out=$("$@" 2>&1)
+  case "$out" in *"$needle"*) ok "$name" ;; *) bad "$name" "missing '$needle' in: $out" ;; esac
+}
+expect_no_out() {
+  local name=$1; shift
+  local out
+  out=$("$@" 2>&1)
+  if [ -z "$out" ]; then ok "$name"; else bad "$name" "unexpected output: $out"; fi
+}
+
+echo "# protect-tests.sh"
+P="$SCRIPTS/protect-tests.sh"
+expect_exit "2: absolute source path under a parent dir named tests is allowed" 0 "$P" "$REPO/src/index.ts"
+expect_exit "2: absolute test path is blocked" 2 "$P" "$REPO/tests/a.test.ts"
+expect_exit "2: relative ../ path from a subfolder resolves to the test" 2 bash -c "cd '$REPO/src/deep' && '$P' ../../tests/a.test.ts"
+expect_exit "2: relative ../ path from a subfolder to source is allowed" 0 bash -c "cd '$REPO/src/deep' && '$P' ../../src/index.ts"
+expect_exit "2: ./ prefix" 2 "$P" ./tests/a.test.ts
+
+for p in .agent-gate .agent-protect tools/agent-verification/scripts/run-gate.sh \
+         .claude/settings.json .claude/settings.local.json .codex/hooks.json .codex/config.toml \
+         .gemini/settings.json .github/hooks/hooks.json .cursor/hooks.json .opencode/plugins/guard.ts \
+         .github/CODEOWNERS CODEOWNERS; do
+  expect_exit "1: protects $p" 2 "$P" "$p"
+done
+expect_exit "1: source file is not protected" 0 "$P" src/index.ts
+expect_exit "1: package.json is not protected by default" 0 "$P" package.json
+printf '%s\n' '(^|/)package\.json$' '(^|/)playwright\.config\.ts$' > .agent-protect
+expect_exit "1: .agent-protect adds package.json" 2 "$P" package.json
+expect_exit "1: .agent-protect adds playwright.config.ts" 2 "$P" playwright.config.ts
+rm .agent-protect
+echo 'bash ./gate.sh' > .agent-gate; echo x > gate.sh
+expect_exit "1: script named in .agent-gate is protected" 2 "$P" gate.sh
+echo 'grep -qx OK state.txt' > .agent-gate; rm gate.sh
+expect_exit "1: ALLOW_PROTECTED_TEST_EDITS=1 allows" 0 env ALLOW_PROTECTED_TEST_EDITS=1 "$P" .agent-gate
+
+expect_exit "7: spec/ directory is protected" 2 "$P" spec/login_spec.rb
+expect_exit "7: *_spec.rb is protected" 2 "$P" models/user_spec.rb
+printf '*** Begin Patch\n*** Update File: .agent-gate\n*** End Patch\n' | "$P" --patch - >/dev/null 2>&1
+expect_exit "1: patch touching .agent-gate is blocked" 2 bash -c "printf '*** Begin Patch\\n*** Update File: .agent-gate\\n*** End Patch\\n' | '$P' --patch -"
+
+echo "# renames"
+git mv tests/a.test.ts src/a.ts
+expect_exit "3: --staged blocks git mv of a test out of tests/" 2 "$P" --staged
+expect_exit "3: pre-commit blocks the rename" 1 "$A/pre-commit"
+git reset -q --hard
+git mv src/index.ts tests/index.ts
+expect_exit "3: --staged blocks git mv of source into tests/" 2 "$P" --staged
+git reset -q --hard
+echo y >> .agent-gate; git add .agent-gate
+expect_exit "1: pre-commit blocks a staged .agent-gate change" 1 "$A/pre-commit"
+git reset -q --hard
+echo y >> src/index.ts; git add src/index.ts
+expect_exit "pre-commit allows a source change when the gate passes" 0 "$A/pre-commit"
+git reset -q --hard
+
+echo "# run-gate.sh"
+G="$SCRIPTS/run-gate.sh"
+expect_exit "gate passes" 0 "$G"
+echo BAD > state.txt
+expect_exit "gate fails with its status" 1 "$G"
+echo OK > state.txt
+mv .agent-gate "$TMP/gate.bak"
+expect_exit "5: no .agent-gate exits 3" 3 "$G"
+expect_out "5: no .agent-gate prints the setup message" "No gate configured: write the command to .agent-gate (step 1)" "$G"
+expect_exit "5: no default npm run check (a package.json test script is not run)" 3 bash -c "echo '{\"scripts\":{\"check\":\"exit 0\"}}' > package.json && '$G'"
+rm -f package.json
+
+echo "# stop-gate.sh with no gate"
+for h in claude codex gemini copilot; do
+  if [ "$h" = gemini ]; then want='"decision": "deny"'; else want='"decision": "block"'; fi
+  expect_out "5: $h stop blocks once when no gate is configured" "No gate configured" \
+    bash -c "cd '$REPO/src/deep' && echo '{\"stop_hook_active\":false}' | '$A/stop-gate.sh' $h"
+  expect_out "5: $h stop uses its own decision value" "$want" \
+    bash -c "echo '{\"stop_hook_active\":false}' | '$A/stop-gate.sh' $h"
+  expect_no_out "5: $h stop does not block again when stop_hook_active" \
+    bash -c "echo '{\"stop_hook_active\":true}' | '$A/stop-gate.sh' $h"
+done
+expect_out "5: cursor stop asks once when no gate is configured" "No gate configured" \
+  bash -c "echo '{\"loop_count\":0}' | '$A/cursor-stop.sh'"
+expect_no_out "5: cursor stop does not loop when loop_count is 1" \
+  bash -c "echo '{\"loop_count\":1}' | '$A/cursor-stop.sh'"
+cp "$TMP/gate.bak" .agent-gate
+
+echo "# stop-gate.sh repo root"
+echo BAD > state.txt
+expect_out "4: codex stop from a subfolder finds .agent-gate at the repo root" "Gate failed: grep -qx OK state.txt" \
+  bash -c "cd '$REPO/src/deep' && echo '{\"stop_hook_active\":false}' | '$A/stop-gate.sh' codex"
+expect_out "4: copilot stop uses the cwd field when the hook cwd is elsewhere" "Gate failed" \
+  bash -c "cd '$TMP' && printf '{\"stop_hook_active\":false,\"cwd\":\"%s\"}' '$REPO/src/deep' | '$A/stop-gate.sh' copilot"
+expect_out "4: cursor stop from a subfolder finds the repo root" "Gate failed" \
+  bash -c "cd '$REPO/src/deep' && echo '{\"loop_count\":0}' | '$A/cursor-stop.sh'"
+echo OK > state.txt
+expect_no_out "4: passing gate from a subfolder is silent" \
+  bash -c "cd '$REPO/src/deep' && echo '{\"stop_hook_active\":false}' | '$A/stop-gate.sh' codex"
+
+echo "# adapters fail closed and parse input"
+json() { printf '%s' "$1"; }
+expect_exit "8: claude unreadable input blocks" 2 bash -c "echo 'not json' | '$A/claude-protect.sh' 2>/dev/null"
+expect_exit "8: claude missing file_path blocks" 2 bash -c "echo '{}' | '$A/claude-protect.sh' 2>/dev/null"
+expect_exit "8: claude absolute source under tests parent allowed" 0 bash -c "printf '{\"tool_input\":{\"file_path\":\"%s/src/index.ts\"}}' '$REPO' | '$A/claude-protect.sh'"
+expect_exit "8: claude absolute test blocked" 2 bash -c "printf '{\"tool_input\":{\"file_path\":\"%s/tests/a.test.ts\"}}' '$REPO' | '$A/claude-protect.sh' 2>/dev/null"
+expect_exit "8: codex unreadable input blocks" 2 bash -c "echo 'not json' | '$A/codex-protect.sh' 2>/dev/null"
+expect_exit "8: codex missing command blocks" 2 bash -c "echo '{}' | '$A/codex-protect.sh' 2>/dev/null"
+expect_exit "8: codex patch of .codex/hooks.json blocked" 2 bash -c "printf '{\"tool_input\":{\"command\":\"*** Begin Patch\\\\n*** Update File: .codex/hooks.json\\\\n*** End Patch\"}}' | '$A/codex-protect.sh' 2>/dev/null"
+expect_out "8: gemini unreadable input denies" '"decision": "deny"' bash -c "echo 'not json' | '$A/gemini-protect.sh' 2>/dev/null"
+expect_out "8: gemini protected file denies" 'Protected path' bash -c "printf '{\"tool_input\":{\"file_path\":\"%s/.gemini/settings.json\"}}' '$REPO' | '$A/gemini-protect.sh'"
+
+expect_out "8: copilot unreadable input denies" 'can'"'"'t read hook input' bash -c "echo 'not json' | '$A/copilot-protect.sh' 2>/dev/null"
+expect_out "8: copilot object toolArgs path denies" '"permissionDecision": "deny"' \
+  bash -c "printf '%s' '{\"toolName\":\"edit\",\"toolArgs\":{\"path\":\"tests/a.test.ts\"}}' | '$A/copilot-protect.sh'"
+python3 - <<'PY' > "$TMP/copilot-str.json"
+import json
+print(json.dumps({"toolName": "edit", "toolArgs": json.dumps({"path": "tests/a.test.ts"})}))
+PY
+python3 - <<'PY' > "$TMP/copilot-patch-input.json"
+import json
+print(json.dumps({"toolName": "apply_patch", "toolArgs": {"input": "*** Begin Patch\n*** Update File: e2e/a.spec.ts\n*** End Patch"}}))
+PY
+python3 - <<'PY' > "$TMP/copilot-patch-str.json"
+import json
+print(json.dumps({"toolName": "apply_patch", "toolArgs": "*** Begin Patch\n*** Update File: .agent-gate\n*** End Patch"}))
+PY
+expect_out "8: copilot JSON-string toolArgs path denies" '"permissionDecision": "deny"' \
+  bash -c "'$A/copilot-protect.sh' < '$TMP/copilot-str.json'"
+expect_out "8: copilot apply_patch in toolArgs.input denies" 'e2e/a.spec.ts' \
+  bash -c "'$A/copilot-protect.sh' < '$TMP/copilot-patch-input.json'"
+expect_out "8: copilot apply_patch as toolArgs string denies .agent-gate" '.agent-gate' \
+  bash -c "'$A/copilot-protect.sh' < '$TMP/copilot-patch-str.json'"
+expect_no_out "8: copilot source edit is allowed" \
+  bash -c "printf '%s' '{\"toolName\":\"edit\",\"toolArgs\":{\"path\":\"src/index.ts\"}}' | '$A/copilot-protect.sh'"
+
+# Copilot must work with python3 only (no jq), since it no longer requires python3 specifically.
+NOJQ="$TMP/nojq"; mkdir -p "$NOJQ"
+for c in bash sh cat grep sed head tail tr git env dirname basename mktemp rm python3 printf; do
+  p=$(command -v "$c" 2>/dev/null) && ln -sf "$p" "$NOJQ/$c"
+done
+if command -v python3 >/dev/null 2>&1; then
+  expect_out "8: copilot works without jq (python3 fallback)" '"permissionDecision": "deny"' \
+    bash -c "printf '%s' '{\"toolName\":\"edit\",\"toolArgs\":{\"path\":\"tests/a.test.ts\"}}' | PATH='$NOJQ' '$A/copilot-protect.sh'"
+fi
+
+echo
+echo "$pass passed, $fail failed"
+[ "$fail" -eq 0 ]

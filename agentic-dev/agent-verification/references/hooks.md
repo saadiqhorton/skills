@@ -1,16 +1,44 @@
 # Hooks and harness wiring
 
 Two jobs:
-1. **Protect tests:** stop the agent changing protected test paths without approval.
+1. **Protect tests and the gate:** stop the agent changing protected paths without approval. Protected by default: test and e2e paths (including `spec/` and `*_spec.rb`), `.agent-gate`, `.agent-protect`, the copied `agent-verification/scripts/` folder, every harness hook config listed below, and `CODEOWNERS`. If `.agent-gate` names a script in the repo, that script is protected too.
 2. **Run the gate:** when the agent finishes a turn, run the one gate command and send it back to fix failures.
 
 The logic lives in two harness-neutral scripts:
-- `scripts/protect-tests.sh PATH...` (or `--patch FILE|-`, or `--staged`): exits 2 if a path is a protected test, 0 otherwise. Patterns can be overridden with `PROTECT_TESTS_PATTERNS`; `ALLOW_PROTECTED_TEST_EDITS=1` allows protected paths.
-- `scripts/run-gate.sh [GATE COMMAND]`: runs the gate (argument, else `$GATE_CMD`, else the first line of `.agent-gate` in the repo root, else `npm run check`). Exits with the gate's status and prints the last 40 lines of a failure to stderr.
+- `scripts/protect-tests.sh PATH...` (or `--patch FILE|-`, or `--staged`): exits 2 if a path is protected, 0 otherwise. Paths are matched relative to the repo root (`git rev-parse --show-toplevel`, else `$CLAUDE_PROJECT_DIR`, else the current directory), so a parent folder named `tests` does not block source files. `--staged` uses `--no-renames`, so moving a test out of `tests/` is caught. Extra patterns come from `PROTECT_TESTS_PATTERNS`, else from `.agent-protect` in the repo root. `ALLOW_PROTECTED_TEST_EDITS=1` allows protected paths.
+- `scripts/run-gate.sh [GATE COMMAND]`: runs the gate (argument, else `$GATE_CMD`, else the first line of `.agent-gate` in the repo root). There is no built-in default. If no gate is configured it exits 3 with `No gate configured: write the command to .agent-gate (step 1)`. On failure it exits with the gate's status and prints the last 40 lines to stderr.
 
-Thin adapters in `scripts/adapters/` read each harness's hook JSON on stdin and call those two scripts. `scripts/adapters/json-field.sh` reads JSON fields with `jq`, or `python3` if `jq` is missing.
+`.agent-gate` is the single source of the gate command. Hooks, the pre-commit hook, and CI all read it.
+
+Thin adapters in `scripts/adapters/` read each harness's hook JSON on stdin and call those two scripts. `scripts/adapters/json-field.sh` reads JSON fields with `jq`, or `python3` if `jq` is missing. `scripts/adapters/json-emit.sh` writes the JSON replies.
+
+**Fail closed.** Every protect adapter blocks when it cannot read the hook input, or when the input lacks the field it needs (`tool_input.file_path` for Claude Code and Gemini CLI, `tool_input.command` for Codex). Claude Code and Codex block with exit 2; Gemini CLI and Copilot deny with their JSON reply. One exception: Copilot documents `toolArgs` as unknown, so if the input parses but holds no path and no patch, `copilot-protect.sh` does not block, and the fallback applies. The adapters need `jq` or `python3`; with neither, they block.
+
+**End of turn with no gate.** When `.agent-gate` is missing, the stop adapters block once with the "No gate configured" message. They exit 0 when `stop_hook_active` is true (Cursor: when `loop_count` is above 0), so they do not loop.
 
 Turn on test protection only after the suite exists. Before that it interrupts every new test.
+
+## Status by harness
+
+| harness | edit guard | end-of-turn gate | status |
+|---|---|---|---|
+| Claude Code | `PreToolUse` on `Edit\|Write` via `claude-protect.sh` | `Stop` via `stop-gate.sh claude` | live-tested (Claude Code 2.1.346: edit of a test blocked, failing Stop gate sent back, passing gate finished) |
+| Codex | `PreToolUse` on `apply_patch` via `codex-protect.sh` | `Stop` via `stop-gate.sh codex` | live-tested (Codex CLI 0.175.0, from a subfolder: test edit blocked, failing gate blocked once, missing `.agent-gate` blocked once with the setup message) |
+| Cursor | none shipped; use the fallback | `stop` via `cursor-stop.sh` | docs-only (the `cursor-agent` CLI on the box is a stub that exits 127, so the stop hook was not run; script tested with sample input) |
+| Gemini CLI | `BeforeTool` on `write_file\|replace` via `gemini-protect.sh` | `AfterAgent` via `stop-gate.sh gemini` | docs-only (adapters tested with sample input) |
+| GitHub Copilot | `preToolUse` via `copilot-protect.sh` | `agentStop` via `stop-gate.sh copilot` | docs-only (adapters tested with sample input) |
+| OpenCode | none shipped; use the fallback | none shipped; use the fallback | fallback only |
+| Any other agent | git pre-commit | git pre-commit runs the gate | fallback only |
+
+## Add package.json and test configs to the guard
+
+`package.json` and runner configs are not protected by default, because agents often need to add scripts or dependencies. To protect them, commit a `.agent-protect` file in the repo root with one extended regex per line:
+
+```
+(^|/)package\.json$
+(^|/)playwright\.config\.ts$
+(^|/)vitest\.config\.[cm]?[jt]s$
+```
 
 ## Install the scripts in a project
 
@@ -29,16 +57,16 @@ Commit `tools/agent-verification/` and `.agent-gate` so every harness and CI use
 
 Use this everywhere, and always where a harness cannot block edits before they happen.
 
-1. **Git pre-commit hook.** Rejects commits that change protected test paths unless `ALLOW_PROTECTED_TEST_EDITS=1`, then runs the gate.
+1. **Git pre-commit hook.** Rejects commits that change protected paths (tests, the gate, hook configs, `CODEOWNERS`; renames included) unless `ALLOW_PROTECTED_TEST_EDITS=1`, then runs the gate.
    ```bash
    git config core.hooksPath tools/agent-verification/scripts/adapters
    ```
    `core.hooksPath` is local config, so each clone sets it once. If the repo already uses `.git/hooks/pre-commit` or a hook manager, call `tools/agent-verification/scripts/adapters/pre-commit` from that hook instead.
-   Limit: `git commit --no-verify` skips it, and an agent that never commits never hits it. That is why CI and review matter too.
-2. **CI runs the gate** on every pull request, as a required check.
-3. **Review of test-path changes.** Add the test paths to `CODEOWNERS`, and require code-owner review or manual review on pull requests that touch them. Look for removed, weakened, or skipped assertions.
+   The pre-commit hook only slows the agent down: the agent can set `ALLOW_PROTECTED_TEST_EDITS=1` or commit with `--no-verify`, and an agent that never commits never hits it.
+2. **CI runs the gate** on every pull request, as a required check. Also run `protect-tests.sh --staged` against the PR diff in CI if test changes need approval.
+3. **Review of protected-path changes.** Add the test paths, `.agent-gate`, the copied scripts, hook configs, and `CODEOWNERS` itself to `CODEOWNERS`, and require code-owner review on pull requests that touch them. Look for removed, weakened, or skipped assertions.
 
-A harness hook only sees that harness's own editing tools. A shell command can still change a file, so the fallback applies even where hooks work.
+The real enforcement is the required CI check plus `CODEOWNERS`. A harness hook only sees that harness's own editing tools. A shell command can still change a file, so the fallback applies even where hooks work.
 
 ## Claude Code
 
@@ -86,6 +114,8 @@ Docs: https://developers.openai.com/codex/hooks
 
 Codex has hooks with the same three levels (event, matcher group, handlers with `type: "command"`). Project hooks go in `.codex/hooks.json` in trusted projects, or inline under `[hooks]` in `config.toml`. Hooks are on by default.
 
+Codex does not run a new or changed project hook until it is trusted. Open `/hooks` in the Codex CLI to review and trust the hooks in `.codex/hooks.json`; Codex skips untrusted hooks, and it loads project hooks only in trusted projects. For scripted runs, `codex exec --dangerously-bypass-hook-trust` runs enabled hooks for that invocation without saved trust. In the live test, the project hooks did not run until the project was trusted (`codex exec --trust`).
+
 ```json
 {
   "hooks": {
@@ -116,7 +146,8 @@ Codex has hooks with the same three levels (event, matcher group, handlers with 
 ```
 
 - File edits go through `apply_patch`; matchers can also name it `Edit` or `Write`. The patch text is in `tool_input.command`, so `codex-protect.sh` checks the paths in its `*** Update File:`-style headers.
-- `PreToolUse` is denied with exit 2 plus stderr, or with `permissionDecision: "deny"`.
+- `PreToolUse` is denied with exit 2 plus stderr, or with `permissionDecision: "deny"`. `codex-protect.sh` exits 2 when it cannot read the input.
+- Codex runs hooks in the session's working directory and sends that `cwd`. `stop-gate.sh` finds the repo root with `git rev-parse --show-toplevel`, so starting Codex in a subfolder works, and patch paths like `../../tests/a.test.ts` are resolved before matching.
 - `Stop` continues the turn on `{"decision": "block", "reason": "..."}` and sends `stop_hook_active`.
 
 ## Cursor
@@ -188,7 +219,7 @@ Docs: https://opencode.ai/docs/plugins/ , https://opencode.ai/docs/build/plugins
 
 OpenCode uses JavaScript/TypeScript plugins, not stdin hook scripts. Local plugins load from `.opencode/plugins/`.
 - Current server plugins register `await ctx.tool.hook("execute.before", (event) => { ... })`, where `event.tool` names the tool. V1 plugins return a `"tool.execute.before"` hook, and V1's example blocks an action by throwing an error.
-- The docs do not show the edit tool's input shape in the current plugin API, so this skill ships no OpenCode plugin. Use the pre-commit hook, CI, and review.
+- The docs do not show the edit tool's input shape in the current plugin API, so this skill ships no OpenCode plugin. OpenCode is **fallback only**: use the pre-commit hook, CI, and review.
 
 ## GitHub Copilot (CLI and cloud agent)
 
@@ -218,5 +249,5 @@ Repository hooks go in `.github/hooks/*.json`, with `"version": 1`.
 }
 ```
 
-- `preToolUse` can deny a tool call, including `edit` and `create`. With the camelCase event name, the input has `toolName` and `toolArgs`, and `toolArgs` is typed as unknown. `copilot-protect.sh` looks for `path`, `filePath`, or `file_path` inside `toolArgs`; if none is present it does not block, and the fallback applies. Deny with `{"permissionDecision": "deny", "permissionDecisionReason": "..."}`. Exit 2 also denies `preToolUse`.
+- `preToolUse` can deny a tool call, including `edit` and `create`. With the camelCase event name, the input has `toolName` and `toolArgs`, and `toolArgs` is typed as unknown. `copilot-protect.sh` reads the input with `json-field.sh` (`jq`, or `python3` if `jq` is missing). It looks for `path`, `filePath`, or `file_path` inside `toolArgs`, including when `toolArgs` is a JSON string, and for an apply_patch-style patch in `toolArgs` itself or in its `command`, `patch`, or `input` field. Unreadable input is denied. If the input parses but holds no path and no patch, it does not block, and the fallback applies. Deny with `{"permissionDecision": "deny", "permissionDecisionReason": "..."}`. Exit 2 also denies `preToolUse`.
 - `agentStop` forces another turn on `{"decision": "block", "reason": "..."}`, and its input includes `stop_hook_active`.

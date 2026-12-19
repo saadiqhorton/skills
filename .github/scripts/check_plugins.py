@@ -97,7 +97,11 @@ def check_bundle_marketplace(path, data, source_of, err):
     if not hit:
         err(f"{path}: no plugin entry named `{BUNDLE}`.")
         return
-    src = rel(source_of(hit[0].get("source")))
+    raw = hit[0].get("source")
+    if raw is None or (isinstance(raw, dict) and not raw.get("path")):
+        err(f"{path}: `{BUNDLE}` has no `source`; set it to the repo root `./`.")
+        return
+    src = rel(source_of(raw))
     if src not in ("", "."):
         err(f"{path}: `{BUNDLE}` source is {src!r}; it must be the repo root \"./\" so every skill ships.")
 

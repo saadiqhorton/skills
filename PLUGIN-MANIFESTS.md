@@ -5,7 +5,7 @@ Every skill in this repo can be installed through each harness's own plugin or e
 | File | Harness | What it does |
 |---|---|---|
 | `.claude-plugin/marketplace.json` | Claude Code | Marketplace `saadiqhorton-skills` with one plugin per skill. Each entry's `source` is the skill folder, which has `SKILL.md` at its root, and its `version` matches the skill's `metadata.version`. |
-| `.cursor-plugin/marketplace.json` | Cursor | Same shape as the Claude Code marketplace: one plugin per skill, version in sync. |
+| `.cursor-plugin/marketplace.json` | Cursor | Same shape as the Claude Code marketplace: one plugin per skill, version in sync. Cursor's plugin reference says a plugin with `SKILL.md` at its root, no `skills/` folder and no manifest `skills` field is treated as a single-skill plugin. |
 | `.codex-plugin/plugin.json` | Codex | One plugin, `saadiq-skills`, for the whole repo. `skills` lists the category folders (`./agentic-dev/`, `./software-development/`). |
 | `.agents/plugins/marketplace.json` | Codex | Repo marketplace that offers `saadiq-skills` from the repo root (`./`). |
 | `.github/plugin/marketplace.json` | GitHub Copilot | Marketplace that offers `saadiq-skills` from the repo root. Copilot loads the skills through the `skills/` symlinks. |

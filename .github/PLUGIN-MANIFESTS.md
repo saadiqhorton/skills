@@ -47,11 +47,21 @@ By hand it is two lines: one entry in `.claude-plugin/marketplace.json` and one 
 
 ## Validation
 
-The dated results below are kept as recorded. "Layout at the time" says where the skills lived when each run happened.
+The dated results below are kept as recorded, each under the layout it was tested on.
 
-### Flat layout, VALIDATION_DATE
+### Flat layout, Dec 19 2026
 
-VALIDATION_TABLE
+Checked on the `flat-skills-layout` branch: Claude Code, Codex, Copilot CLI, Gemini CLI, and OpenCode each loaded all 7 skills. Cursor is still docs only.
+
+| Harness | How it was checked | Result |
+|---|---|---|
+| Claude Code 2.1.346 | Live: `claude plugin validate .`, then marketplace add and install of each skill | Pass. All 7 plugins installed, each showing `Skills (1)` with the right skill. |
+| Codex 0.175.0 | Live: `codex plugin marketplace add`, `codex plugin add`, then `codex debug prompt-input` | Pass. All 7 skills listed as `saadiq-skills:<name>`. |
+| GitHub Copilot CLI 1.0.129 | Live: `copilot plugin marketplace add`, `copilot plugin install saadiq-skills@saadiqhorton-skills`, `copilot skill list` | Pass. "Installed 7 skills". |
+| Gemini CLI 0.74.1 | Live: `gemini extensions install`, `gemini extensions list`; also `gemini skills install <clone> --path skills` | Pass. All 7 skills listed under the extension, and all 7 installed with `--path skills`. |
+| OpenCode 1.19.6 | Live: `skills` array pointing at `skills/` in a clone, `opencode debug skill` | Pass. All 7 skills found. |
+| skills CLI (`npx skills`) | `npx skills add <branch> -l`, locally and from the remote branch; `--skill concise-pr-description` | Pass. "Found 7 skills" both ways; the skill installed to `.claude/skills/concise-pr-description/`. |
+| Cursor | Docs only. No Cursor CLI on the test machine. | Manifest follows the documented `.cursor-plugin/marketplace.json` format; not installed in Cursor. |
 
 ### Category layout with `skills/` symlinks, Dec 19 2026
 

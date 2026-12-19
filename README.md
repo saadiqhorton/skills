@@ -10,6 +10,7 @@ A categorized collection of agentic dev, DevOps, and personal productivity skill
 |---|---|---|---|
 | [`workflow-selector/`](./agentic-dev/workflow-selector) | v0.2.1 | Thariq (Anthropic), Jun 2 2026 — *"A harness for every task: dynamic workflows in Claude Code"* | Classifies a freeform task into the right **Claude Code dynamic workflow** pattern (7 base + 3 compositions) and returns a copy-paste `ultracode:` prompt with the right `/goal` and `/loop` modifiers. Includes 10 ready-to-use ESM templates. |
 | [`clone-multi-million-dollar-app/`](./agentic-dev/clone-multi-million-dollar-app) | v1.0.1 | Self-authored; grounded in Nate Herk's video *"I Cloned Calendly and Now It's Free Forever"* (2026-08-28) | Rebuilds a $1M+ paid SaaS into a free, self-hostable, open-source (MIT) app with an AI coding agent. Agent-agnostic. Encodes the four-phase `/goal` seed prompt, the ~50-agent testing swarm loop, research-first scoping, the own-the-software-layer rule (UX/rebrand/performance), and the honest ~$15k-for-$200/mo economics. |
+| [`agent-verification/`](./agentic-dev/agent-verification) | v1.0.0 | Self-authored | Gives a coding agent checks it can run itself so it fixes its own mistakes: the five rules a check must meet, an audit of existing checks and one command that runs them all, end-to-end tests as a contract the agent cannot rewrite, unit/integration rules that stop the agent agreeing with itself (exact expectations, test-first, reproduction before fix), property-based tests, and TLA+ specs only where timing matters. |
 
 ### `software-development/`
 
@@ -29,6 +30,7 @@ Uses the open [skills](https://github.com/vercel-labs/skills) CLI — no repo cl
 npx skills add saadiqhorton/skills@workflow-selector
 npx skills add saadiqhorton/skills@production-python-code
 npx skills add saadiqhorton/skills@clone-multi-million-dollar-app
+npx skills add saadiqhorton/skills@agent-verification
 npx skills add saadiqhorton/skills@concise-pr-description
 npx skills add saadiqhorton/skills@make-it-better
 npx skills add saadiqhorton/skills@repo-docs

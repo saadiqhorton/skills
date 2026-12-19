@@ -325,6 +325,30 @@ expect_no_out "R5-9: copilot view of a test file is allowed" \
 expect_out "R5-9: copilot edit of a test file is still denied" '"permissionDecision": "deny"' \
   bash -c "printf '%s' '{\"toolName\":\"edit\",\"toolArgs\":{\"path\":\"tests/a.test.ts\"}}' | '$A/copilot-protect.sh'"
 
+echo "# round 5b"
+touch -- --patch --stdin0 --staged
+printf '*** Begin Patch\n*** Update File: tests/a.test.ts\n*** End Patch\n' | "$P" --patch - >/dev/null 2>&1
+expect_exit "R5b: --patch - still reads the patch when a file named --patch exists" 2 \
+  bash -c "printf '*** Begin Patch\\n*** Update File: tests/a.test.ts\\n*** End Patch\\n' | '$P' --patch -"
+printf -- 'tests/a.test.ts\0' > "$TMP/s5b"
+expect_exit "R5b: --stdin0 still reads stdin when a file named --stdin0 exists" 2 bash -c "'$P' --stdin0 < '$TMP/s5b'"
+echo change >> tests/a.test.ts; git add tests/a.test.ts
+expect_exit "R5b: --staged still reads the index when a file named --staged exists" 2 "$P" --staged
+git reset -q --hard
+rm -f -- --patch --stdin0 --staged
+expect_exit "R5b: -- --patch checks a file named --patch as a path" 0 "$P" -- --patch
+
+echo '{}' > pyproject.toml; touch pytest.ini
+for g in 'uv run --frozen pytest' 'uv run --with pytest-cov pytest' 'poetry run --quiet pytest'; do
+  echo "$g" > .agent-gate
+  expect_exit "R5b: '$g' protects pyproject.toml" 2 "$P" pyproject.toml
+done
+rm -f pyproject.toml pytest.ini
+echo 'grep -qx OK state.txt' > .agent-gate
+
+expect_exit "R5b: tests/../src/index.ts is a source edit and is allowed" 0 "$P" tests/../src/index.ts
+expect_exit "R5b: src/../tests/a.test.ts still resolves to a test and is blocked" 2 "$P" src/../tests/a.test.ts
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

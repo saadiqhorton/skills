@@ -9,8 +9,9 @@
 #   protect-tests.sh --stdin0              read NUL-separated paths from stdin
 #   protect-tests.sh --patch FILE|-        check the file headers of an apply_patch-style patch
 #   protect-tests.sh --staged              check files staged for commit (git, renames split)
-# A mode word is only a mode when it is the first argument and no file with
-# that name exists, so a file named --help or --staged is still checked.
+# --stdin0, --patch, and --staged as the first argument are always modes.
+# To check a file with one of those names, pass it after -- or via --stdin0.
+# --help or -h is help only when it is the only argument.
 #
 # Exit: 0 = nothing protected, 2 = protected path (reason on stderr), 1 = usage/input error.
 # Paths are matched relative to the repo root: git rev-parse --show-toplevel,
@@ -181,7 +182,11 @@ if [ -f "$ROOT/.agent-gate" ]; then
       case "$runner" in
         uv|poetry|pipenv|npx|bunx|pdm|hatch)
           j=$((j+1))
-          if [ "$j" -lt "${#words[@]}" ] && [ "${words[$j]}" = run ]; then j=$((j+1)); fi ;;
+          if [ "$j" -lt "${#words[@]}" ] && [ "${words[$j]}" = run ]; then j=$((j+1)); fi
+          # Skip wrapper options (uv run --frozen pytest, npx -y ...).
+          while [ "$j" -lt "${#words[@]}" ]; do
+            case "${words[$j]}" in -*) j=$((j+1)) ;; *) break ;; esac
+          done ;;
         python|python3|py)
           if [ $((j+1)) -lt "${#words[@]}" ] && [ "${words[$((j+1))]}" = -m ]; then j=$((j+2)); else break; fi ;;
         bundle)
@@ -189,6 +194,10 @@ if [ -f "$ROOT/.agent-gate" ]; then
         *) break ;;
       esac
       if [ "$j" -lt "${#words[@]}" ]; then runner=${words[$j]##*/}; else runner=""; break; fi
+    done
+    # Also catch pytest anywhere in the command (uv run --with X pytest).
+    for w in "${words[@]}"; do
+      case "${w##*/}" in pytest|py.test) runner=pytest ;; esac
     done
     case "$runner" in
       pytest|py.test) add_existing pytest.ini pyproject.toml setup.cfg tox.ini conftest.py ;;
@@ -213,10 +222,11 @@ if [ "$1" = "--" ]; then
   shift
 else
   case "$1" in
-    --stdin0) [ -e --stdin0 ] || mode=stdin0 ;;
-    --patch) [ -e --patch ] || mode="patch" ;;
-    --staged) [ -e --staged ] || mode="staged" ;;
-    -h|--help) if [ "$#" -eq 1 ] && [ ! -e "$1" ]; then mode=help; fi ;;
+    --stdin0) mode=stdin0 ;;
+    --patch) mode="patch" ;;
+    --staged) mode="staged" ;;
+    # --help is help only on its own; with more arguments it is a file name.
+    -h|--help) if [ "$#" -eq 1 ]; then mode=help; fi ;;
   esac
 fi
 case "$mode" in
@@ -246,12 +256,16 @@ blocked=0
 for p in "${PATHS[@]}"; do
   [ -n "$p" ] || continue
   orig=$p
+  has_dotdot=0
+  case "/$p/" in */../*) has_dotdot=1 ;; esac
   p=${p//\\//}
   case "$p" in
     /*|[A-Za-z]:/*) abs=$p ;;
     *) abs="$PWD/$p" ;;
   esac
   # Lexical form relative to the root as spelled, or to the physical root.
+  # Only used when the path has no .. component; with .., only the physical
+  # path counts, so tests/../src/index.ts is treated as src/index.ts.
   lex=$abs
   root_n=${ROOT//\\//}
   case "$lex" in
@@ -266,7 +280,7 @@ for p in "${PATHS[@]}"; do
   esac
   for pattern in "${PATTERNS[@]}"; do
     hit=""
-    if printf '%s' "$lex" | grep -Eiq -- "$pattern"; then hit=$lex
+    if [ "$has_dotdot" -eq 0 ] && printf '%s' "$lex" | grep -Eiq -- "$pattern"; then hit=$lex
     elif printf '%s' "$resolved" | grep -Eiq -- "$pattern"; then hit=$resolved
     fi
     if [ -n "$hit" ]; then

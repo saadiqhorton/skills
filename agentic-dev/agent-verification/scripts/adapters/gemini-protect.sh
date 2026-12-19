@@ -10,5 +10,5 @@ if ! FILE=$(printf '%s' "$INPUT" | "$HERE/json-field.sh" tool_input file_path); 
   deny "Blocked: can't read hook input"
 fi
 [ -z "$FILE" ] && deny "Blocked: hook input has no tool_input.file_path"
-if MSG=$("$HERE/../protect-tests.sh" "$FILE" 2>&1); then exit 0; fi
+if MSG=$("$HERE/../protect-tests.sh" -- "$FILE" 2>&1); then exit 0; fi
 deny "$MSG"

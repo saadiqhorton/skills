@@ -349,6 +349,22 @@ echo 'grep -qx OK state.txt' > .agent-gate
 expect_exit "R5b: tests/../src/index.ts is a source edit and is allowed" 0 "$P" tests/../src/index.ts
 expect_exit "R5b: src/../tests/a.test.ts still resolves to a test and is blocked" 2 "$P" src/../tests/a.test.ts
 
+echo "# round 5c"
+ln -s tests/a.test.ts -- --help
+expect_exit "R5c: claude adapter blocks a symlink named --help that points at a test" 2 \
+  bash -c "printf '{\"tool_input\":{\"file_path\":\"--help\"}}' | '$A/claude-protect.sh' 2>/dev/null"
+expect_out "R5c: gemini adapter denies a symlink named --help that points at a test" 'Protected path' \
+  bash -c "printf '{\"tool_input\":{\"file_path\":\"--help\"}}' | '$A/gemini-protect.sh'"
+expect_out "R5c: copilot adapter denies a symlink named --help that points at a test" '"permissionDecision": "deny"' \
+  bash -c "printf '%s' '{\"toolName\":\"edit\",\"toolArgs\":{\"path\":\"--help\"}}' | '$A/copilot-protect.sh'"
+rm -f -- --help
+ln -s tests/a.test.ts -- --stdin0
+expect_out "R5c: gemini adapter denies a symlink named --stdin0 that points at a test" 'Protected path' \
+  bash -c "printf '{\"tool_input\":{\"file_path\":\"--stdin0\"}}' | '$A/gemini-protect.sh'"
+rm -f -- --stdin0
+expect_exit "R5c: claude adapter still allows a source file" 0 \
+  bash -c "printf '{\"tool_input\":{\"file_path\":\"src/index.ts\"}}' | '$A/claude-protect.sh'"
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

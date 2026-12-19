@@ -36,7 +36,7 @@ for k in path filePath file_path; do
 done
 
 if [ -n "$FILE" ]; then
-  if MSG=$("$HERE/../protect-tests.sh" "$FILE" 2>&1); then exit 0; fi
+  if MSG=$("$HERE/../protect-tests.sh" -- "$FILE" 2>&1); then exit 0; fi
   deny "$MSG"
 fi
 

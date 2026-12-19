@@ -14,7 +14,7 @@ if [ -z "$FILE" ]; then
   echo "Blocked: hook input has no tool_input.file_path" >&2
   exit 2
 fi
-"$HERE/../protect-tests.sh" "$FILE"
+"$HERE/../protect-tests.sh" -- "$FILE"
 rc=$?
 [ "$rc" -eq 0 ] && exit 0
 exit 2

@@ -233,6 +233,98 @@ echo 'grep -qx OK state.txt' > .agent-gate
 expect_exit "R4-5: shell gate does not protect package.json" 0 "$P" package.json
 rm -f package.json Makefile
 
+echo "# round 5"
+# Work from a clean gate so earlier cases do not leak state.
+echo 'grep -qx OK state.txt' > .agent-gate
+rm -f .agent-protect package.json Makefile
+
+# 1: file names that look like mode flags
+touch -- --help
+expect_exit "R5-1: --help followed by a test path still scans (--help file exists)" 2 "$P" --help tests/a.test.ts
+rm -f -- --help
+expect_exit "R5-1: --help followed by a test path still scans (no such file)" 2 "$P" --help tests/a.test.ts
+expect_exit "R5-1: -- ends options, --help is a path" 0 "$P" -- --help
+expect_exit "R5-1: -- then a test path is blocked" 2 "$P" -- tests/a.test.ts
+expect_exit "R5-1: --staged after a path is a path, test still blocked" 2 "$P" src/index.ts --staged tests/a.test.ts
+printf -- '--help\0tests/a.test.ts\0' > "$TMP/stdin0"
+expect_exit "R5-1: --stdin0 checks a NUL list that starts with --help" 2 bash -c "'$P' --stdin0 < '$TMP/stdin0'"
+printf -- 'src/index.ts\0' > "$TMP/stdin0b"
+expect_exit "R5-1: --stdin0 allows source-only list" 0 bash -c "'$P' --stdin0 < '$TMP/stdin0b'"
+expect_exit "R5-1: bare --help still prints usage" 0 "$P" --help
+touch -- --staged
+git add -- --staged
+expect_exit "R5-1: --staged mode still works when a file named --staged is staged" 0 "$P" --staged
+git reset -q -- --staged; rm -f -- --staged
+
+# 2: repo reached through a symlink
+ln -s "$REPO" "$TMP/r5link"
+expect_exit "R5-2: absolute test path via symlinked repo root is blocked" 2 bash -c "cd '$TMP/r5link' && '$P' '$TMP/r5link/tests/a.test.ts'"
+ln -s ../tests/a.test.ts src/r5link.ts
+expect_exit "R5-2: symlink to a test via symlinked repo root is blocked" 2 bash -c "cd '$TMP/r5link' && '$P' '$TMP/r5link/src/r5link.ts'"
+expect_exit "R5-2: source via symlinked repo root is allowed" 0 bash -c "cd '$TMP/r5link' && '$P' '$TMP/r5link/src/index.ts'"
+
+MINBIN="$TMP/r5min"; mkdir -p "$MINBIN"
+for c in bash sh cat grep sed git readlink dirname basename head env tr mktemp rm; do
+  cpath=$(command -v "$c" 2>/dev/null) && ln -sf "$cpath" "$MINBIN/$c"
+done
+
+# 4: dangling symlink
+ln -s ../tests/missing.test.ts src/r5dang.ts
+expect_exit "R5-4: dangling symlink to a test path is blocked" 2 "$P" src/r5dang.ts
+expect_exit "R5-4: dangling symlink to a test path is blocked (bash fallback)" 2 \
+  bash -c "PATH='$MINBIN' '$P' src/r5dang.ts"
+
+# 8: .. after a symlink is resolved physically
+mkdir -p tests/sub
+ln -s ../tests/sub src/r5dir
+expect_exit "R5-8: src/link/../x where link points into tests/sub is blocked" 2 "$P" src/r5dir/../x.ts
+expect_exit "R5-8: same with bash fallback" 2 bash -c "PATH='$MINBIN' '$P' src/r5dir/../x.ts"
+expect_exit "R5-8: plain src/../src path still allowed" 0 "$P" src/../src/index.ts
+
+# 3: chained gate, portable split
+echo '{}' > package.json
+printf 'check:\n\ttrue\n' > Makefile
+echo 'npm test && make check' > .agent-gate
+expect_exit "R5-3: chained npm && make protects Makefile" 2 "$P" Makefile
+expect_exit "R5-3: chained npm && make protects package.json" 2 "$P" package.json
+echo 'true; make check || npm test' > .agent-gate
+expect_exit "R5-3: ; and || chains protect Makefile" 2 "$P" Makefile
+
+# 5: CRLF
+printf '(^|/)playwright\\.config\\.ts$\r\n' > .agent-protect
+echo 'grep -qx OK state.txt' > .agent-gate
+expect_exit "R5-5: CRLF .agent-protect pattern still matches" 2 "$P" playwright.config.ts
+rm .agent-protect
+printf '# comment\r\npytest -q\r\n' > .agent-gate
+touch pytest.ini pyproject.toml setup.cfg tox.ini conftest.py
+expect_exit "R5-5: CRLF .agent-gate still finds the pytest gate" 2 "$P" pytest.ini
+printf 'true\r\n' > .agent-gate
+expect_exit "R5-5: CRLF .agent-gate runs the gate command" 0 "$G"
+
+# 6: pytest forms
+for g in 'pytest -q' 'python -m pytest' 'python3 -m pytest tests' 'uv run pytest' 'poetry run pytest'; do
+  echo "$g" > .agent-gate
+  for f in pytest.ini pyproject.toml setup.cfg tox.ini conftest.py; do
+    expect_exit "R5-6: '$g' protects $f" 2 "$P" "$f"
+  done
+done
+echo 'grep -qx OK state.txt' > .agent-gate
+expect_exit "R5-6: non-pytest gate does not protect conftest.py" 0 "$P" conftest.py
+
+# 7: regex metacharacters in gate script names
+echo 'bash ./check+(1).sh' > .agent-gate
+echo x > 'check+(1).sh'
+expect_exit "R5-7: gate script with + ( ) is protected literally" 2 "$P" 'check+(1).sh'
+expect_exit "R5-7: similar name that the unescaped regex would match is not protected" 0 "$P" 'checkk1x.sh'
+rm -f 'check+(1).sh' pytest.ini pyproject.toml setup.cfg tox.ini conftest.py package.json Makefile src/r5link.ts src/r5dang.ts src/r5dir
+echo 'grep -qx OK state.txt' > .agent-gate
+
+# earlier unresolved: Copilot read of a test is allowed
+expect_no_out "R5-9: copilot view of a test file is allowed" \
+  bash -c "printf '%s' '{\"toolName\":\"view\",\"toolArgs\":{\"path\":\"tests/a.test.ts\"}}' | '$A/copilot-protect.sh'"
+expect_out "R5-9: copilot edit of a test file is still denied" '"permissionDecision": "deny"' \
+  bash -c "printf '%s' '{\"toolName\":\"edit\",\"toolArgs\":{\"path\":\"tests/a.test.ts\"}}' | '$A/copilot-protect.sh'"
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

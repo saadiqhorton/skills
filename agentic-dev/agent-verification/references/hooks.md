@@ -66,10 +66,10 @@ Use this everywhere, and always where a harness cannot block edits before they h
 2. **CI always runs the gate and the protected-path check** on every pull request, both as required checks. The protected-path check is not optional: the agent can skip the local pre-commit hook with `--no-verify`, by unsetting `core.hooksPath`, or by setting `ALLOW_PROTECTED_TEST_EDITS=1`. In CI, list the files the PR changes against its base, renames split, and pass them to the guard:
    ```bash
    git fetch origin "$BASE_REF"
-   mapfile -d '' changed < <(git diff --name-only --no-renames -z "origin/$BASE_REF...HEAD")
-   if [ "${#changed[@]}" -gt 0 ]; then
-     tools/agent-verification/scripts/protect-tests.sh "${changed[@]}"
-   fi
+   # --stdin0 reads NUL-separated paths, so a file named --help or --staged is
+   # checked as a path. (`--` before the paths works too.)
+   git diff --name-only --no-renames -z "origin/$BASE_REF...HEAD" \
+     | tools/agent-verification/scripts/protect-tests.sh --stdin0
    ```
    Exit 2 means a protected path changed. Fail the check unless a maintainer approved the change (for example with a label).
 3. **Review of protected-path changes.** Add the test paths, `.agent-gate`, the copied scripts, hook configs, and `CODEOWNERS` itself to `CODEOWNERS`, and require code-owner review on pull requests that touch them. Look for removed, weakened, or skipped assertions.

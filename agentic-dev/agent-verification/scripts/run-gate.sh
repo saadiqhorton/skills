@@ -24,6 +24,7 @@ cd "$ROOT" || { echo "run-gate.sh: cannot cd to $ROOT" >&2; exit 1; }
 gate_from_file() {
   local line
   while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}   # CRLF files
     line=${line#"${line%%[![:space:]]*}"}
     line=${line%"${line##*[![:space:]]}"}
     case "$line" in ''|'#'*) continue ;; esac

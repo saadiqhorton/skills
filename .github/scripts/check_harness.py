@@ -18,7 +18,7 @@ from pathlib import Path
 # Terms tied to one harness. Extend when a new harness-only term shows up.
 TERMS = [
     (re.compile(r"\bClaude(?: Code)?\b"), "Claude"),
-    (re.compile(r"(?:^|[^\w.-])(?:~|\$HOME)?(?:[\w.-]+/)*\.claude(?![\w-])"), ".claude path"),
+    (re.compile(r"(?:^|[^\w.-])(?:~|\$HOME)?(?:[\w.-]+/)*\.claude(?!\w)"), ".claude path"),
     (re.compile(r"\bCLAUDE\.md\b"), "CLAUDE.md"),
     (re.compile(r"\$\{?CLAUDE_[A-Z_]+"), "CLAUDE_* variable"),
     (re.compile(r"\$ARGUMENTS\b"), "$ARGUMENTS"),

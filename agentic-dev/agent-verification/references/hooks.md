@@ -5,7 +5,7 @@ Two jobs:
 2. **Run the gate:** when the agent finishes a turn, run the one gate command and send it back to fix failures.
 
 The logic lives in two harness-neutral scripts:
-- `scripts/protect-tests.sh PATH...` (or `--patch FILE|-`, or `--staged`): exits 2 if a path is protected, 0 otherwise. Symlinks are resolved before matching, so a source-named symlink that points at a test is caught, and matching ignores case, so `Tests/` is caught. Paths are matched relative to the repo root (`git rev-parse --show-toplevel`, else `$CLAUDE_PROJECT_DIR`, else the current directory), so a parent folder named `tests` does not block source files. `--staged` uses `--no-renames`, so moving a test out of `tests/` is caught. It also protects what the gate command runs: a script named in `.agent-gate`, and the file that defines it for `npm`/`pnpm`/`yarn`/`bun` (`package.json`), `make` (`Makefile`), `just`, `task`, `cargo`, and similar. Extra patterns come from `PROTECT_TESTS_PATTERNS`, else from `.agent-protect` in the repo root. `ALLOW_PROTECTED_TEST_EDITS=1` allows protected paths.
+- `scripts/protect-tests.sh PATH...` (or `--patch FILE|-`, or `--staged`): exits 2 if a path is protected, 0 otherwise. Symlinks are resolved before matching, so a source-named symlink that points at a test is caught, and matching ignores case, so `Tests/` is caught. Paths are matched relative to the repo root (`git rev-parse --show-toplevel`, else `$CLAUDE_PROJECT_DIR`, else the current directory), so a parent folder named `tests` does not block source files. `--staged` uses `--no-renames`, so moving a test out of `tests/` is caught. It also protects what the gate command runs: a script named in `.agent-gate`, and the file that defines it for `npm`/`pnpm`/`yarn`/`bun` (`package.json`), `make` (`Makefile`), `just`, `task`, `cargo`, and similar. An approved edit to `package.json`, a `Makefile`, or another runner file gets committed with `ALLOW_PROTECTED_TEST_EDITS=1`. Extra patterns come from `PROTECT_TESTS_PATTERNS`, else from `.agent-protect` in the repo root. `ALLOW_PROTECTED_TEST_EDITS=1` allows protected paths.
 - `scripts/run-gate.sh [GATE COMMAND]`: runs the gate (argument, else `$GATE_CMD`, else the first line of `.agent-gate` in the repo root). There is no built-in default. If no gate is configured it exits 3 with `No gate configured: write the command to .agent-gate (step 1)`. On failure it exits with the gate's status and prints the last 40 lines to stderr.
 
 `.agent-gate` is the single source of the gate command. Hooks, the pre-commit hook, and CI all read it.
@@ -208,7 +208,8 @@ Docs: https://geminicli.com/docs/hooks/ and https://github.com/google-gemini/gem
         "hooks": [
           {
             "type": "command",
-            "command": "$GEMINI_PROJECT_DIR/tools/agent-verification/scripts/adapters/stop-gate.sh gemini"
+            "command": "$GEMINI_PROJECT_DIR/tools/agent-verification/scripts/adapters/stop-gate.sh gemini",
+            "timeout": 600000
           }
         ]
       }
@@ -219,7 +220,7 @@ Docs: https://geminicli.com/docs/hooks/ and https://github.com/google-gemini/gem
 
 - `write_file` and `replace` take `file_path`. `gemini-protect.sh` denies with `{"decision": "deny", "reason": "..."}` and exit 0.
 - `AfterAgent` runs when the agent loop ends. `decision: "deny"` rejects the response and forces a retry, and the input includes `stop_hook_active`.
-- Gemini's hook `timeout` is in milliseconds.
+- Gemini's hook `timeout` is in milliseconds, and the default is 60000 (60 s), per the [Gemini CLI hooks reference](https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md). The 60 s default kills most end-to-end gates, so set `"timeout": 600000` (10 minutes) on the `AfterAgent` hook.
 
 ## OpenCode
 

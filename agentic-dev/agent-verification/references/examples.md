@@ -54,7 +54,7 @@ import { test, expect } from "./fixtures";
 test("a seeded user can sign in and sees the dashboard", async ({ page, user }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(user.email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password").fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
   // Wait for the page to show the result, never a fixed sleep.

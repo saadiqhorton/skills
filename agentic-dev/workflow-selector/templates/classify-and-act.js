@@ -1,4 +1,7 @@
-// ESM module wrapper for the Claude Code dynamic workflow runtime.
+// harness:start
+// ESM module wrapper for the Claude Code dynamic workflow runtime. Other harnesses: use it
+// as a step-by-step plan and run each spawn_agent call as a subagent or in turn (see ../references/harnesses.md).
+// harness:end
 // Replace USER_* constants with your values before running.
 
 export default async function workflow() {

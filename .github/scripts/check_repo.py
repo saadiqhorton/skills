@@ -13,6 +13,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_harness import check_harness  # noqa: E402
+
 REPO = "saadiqhorton/skills"
 ROOT = Path(".")
 FORBIDDEN_DIRS = {"plan", "plans", ".plans", "archive", "archives"}
@@ -161,6 +164,7 @@ def main():
     check_no_plans(files)
     skills, categories = skill_dirs(files)
     check_skills(skills, categories)
+    check_harness(files, skills.values(), err)
     if "--base" in sys.argv:
         check_changelog_diff(sys.argv[sys.argv.index("--base") + 1])
     for e in errors:

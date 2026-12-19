@@ -1,0 +1,2 @@
+# Lines exempt from the harness check in .github/scripts/check_harness.py.
+# Format: <path>:<line>  # reason

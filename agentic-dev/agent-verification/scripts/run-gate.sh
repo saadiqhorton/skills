@@ -2,8 +2,9 @@
 # run-gate.sh - harness-neutral: run the one gate command and report pass or fail.
 #
 # Usage: run-gate.sh [GATE COMMAND]
-#   The command comes from the argument, else $GATE_CMD, else the first line of
-#   .agent-gate in the repo root. There is no built-in default.
+#   The command comes from the argument, else $GATE_CMD, else the
+#   first non-blank, non-comment line of .agent-gate in the repo root.
+#   There is no built-in default. A blank or comment-only .agent-gate counts as missing.
 #   Repo root: $GATE_ROOT, else git rev-parse --show-toplevel, else the cwd.
 #
 # Exit: the gate's own exit status (0 = pass); 3 = no gate configured.
@@ -18,12 +19,26 @@ else
 fi
 cd "$ROOT" || { echo "run-gate.sh: cannot cd to $ROOT" >&2; exit 1; }
 
+# First line of .agent-gate that is not blank and not a # comment, trimmed.
+# Fails if there is none (blank or comment-only file).
+gate_from_file() {
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line#"${line%%[![:space:]]*}"}
+    line=${line%"${line##*[![:space:]]}"}
+    case "$line" in ''|'#'*) continue ;; esac
+    printf '%s\n' "$line"
+    return 0
+  done < "$1"
+  return 1
+}
+
 if [ "$#" -gt 0 ]; then
   GATE="$*"
 elif [ -n "${GATE_CMD:-}" ]; then
   GATE=$GATE_CMD
-elif [ -s .agent-gate ]; then
-  GATE=$(head -n 1 .agent-gate)
+elif [ -f .agent-gate ] && GATE=$(gate_from_file .agent-gate); then
+  :
 else
   echo "No gate configured: write the command to .agent-gate (step 1)" >&2
   exit 3

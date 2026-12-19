@@ -60,20 +60,111 @@ if [ -n "$EXTRA" ]; then
   while IFS= read -r line; do PATTERNS+=("$line"); done < <(grep -v '^[[:space:]]*\(#\|$\)' "$EXTRA")
 fi
 
-# If .agent-gate runs a script from the repo (bash ./gate.sh, ./scripts/check.sh,
-# sh tools/check.sh), protect that script too.
-if [ -s "$ROOT/.agent-gate" ]; then
-  gate_line=$(head -n 1 "$ROOT/.agent-gate")
-  for tok in $gate_line; do
-    tok=${tok#./}
-    case "$tok" in
-      *[*?\[]*) continue ;;
+# Protect what the gate command runs: a script in the repo (bash ./gate.sh,
+# ./scripts/check.sh), and the file that defines the command for package
+# runners (npm/pnpm/yarn/bun -> package.json), make (-> Makefile), just, task,
+# and similar.
+if [ -f "$ROOT/.agent-gate" ]; then
+  gate_line=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line#"${line%%[![:space:]]*}"}
+    line=${line%"${line##*[![:space:]]}"}
+    case "$line" in ''|'#'*) continue ;; esac
+    gate_line=$line
+    break
+  done < "$ROOT/.agent-gate"
+  add_existing() {
+    local f
+    for f in "$@"; do
+      if [ -e "$ROOT/$f" ]; then
+        PATTERNS+=("(^|/)$(printf '%s' "$f" | sed 's/[.[*^$]/\\&/g')$")
+      fi
+    done
+  }
+  # Look at each command in a chain (a && b; c || d).
+  chain=$(printf '%s' "$gate_line" | sed -E 's/(\&\&|\|\||;)/\n/g')
+  while IFS= read -r cmd; do
+    read -r -a words <<< "$cmd"
+    i=0
+    while [ "$i" -lt "${#words[@]}" ]; do
+      case "${words[$i]}" in [A-Za-z_]*=*) i=$((i+1)) ;; *) break ;; esac
+    done
+    [ "$i" -lt "${#words[@]}" ] || continue
+    case "${words[$i]}" in
+      npm|pnpm|yarn|bun) add_existing package.json ;;
+      make|gmake) add_existing Makefile makefile GNUmakefile ;;
+      just) add_existing justfile Justfile .justfile ;;
+      task) add_existing Taskfile.yml Taskfile.yaml Taskfile.dist.yml ;;
+      cargo) add_existing Cargo.toml ;;
+      tox) add_existing tox.ini ;;
+      pytest) add_existing pytest.ini pyproject.toml setup.cfg ;;
+      uv) add_existing pyproject.toml ;;
+      poetry) add_existing pyproject.toml ;;
+      composer) add_existing composer.json ;;
+      bundle|rake) add_existing Rakefile rakefile Gemfile ;;
+      deno) add_existing deno.json deno.jsonc ;;
+      mise) add_existing .mise.toml mise.toml .mise/config.toml ;;
     esac
-    if [ -f "$ROOT/$tok" ]; then
-      PATTERNS+=("(^|/)$(printf '%s' "$tok" | sed 's/[.[*^$]/\\&/g')$")
-    fi
-  done
+    for tok in "${words[@]}"; do
+      tok=${tok#./}
+      case "$tok" in
+        *[*?\[]*|'') continue ;;
+      esac
+      if [ -f "$ROOT/$tok" ]; then
+        PATTERNS+=("(^|/)$(printf '%s' "$tok" | sed 's/[.[*^$]/\\&/g')$")
+      fi
+    done
+  done <<< "$chain"
 fi
+
+# resolve_path PATH: print PATH with symlinks resolved, even if the last
+# components do not exist yet. Uses realpath -m (GNU), else python3, else a
+# bash fallback that follows symlinks with readlink (macOS).
+resolve_path() {
+  local target=$1
+  if realpath -m / >/dev/null 2>&1; then
+    realpath -m -- "$target" && return 0
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$target" && return 0
+  fi
+  local dir base rest="" link hops=0
+  while [ ! -e "$target" ] && [ "$target" != / ]; do
+    base=${target##*/}
+    rest="/$base$rest"
+    target=${target%/*}
+    [ -n "$target" ] || target=/
+  done
+  while [ -L "$target" ] && [ "$hops" -lt 40 ]; do
+    hops=$((hops+1))
+    link=$(readlink "$target")
+    case "$link" in
+      /*) target=$link ;;
+      *) dir=${target%/*}; target="${dir:-/}/$link" ;;
+    esac
+  done
+  if [ -d "$target" ]; then
+    target=$(cd "$target" 2>/dev/null && pwd -P) || target=/
+  else
+    dir=${target%/*}; base=${target##*/}
+    dir=$(cd "${dir:-/}" 2>/dev/null && pwd -P) || dir="${target%/*}"
+    target="${dir%/}/$base"
+  fi
+  target="$target$rest"
+  # collapse . and ..
+  local norm="" part
+  local -a parts stack=()
+  IFS=/ read -r -a parts <<< "$target"
+  for part in "${parts[@]}"; do
+    case "$part" in
+      ''|.) ;;
+      ..) [ "${#stack[@]}" -gt 0 ] && unset 'stack[${#stack[@]}-1]' ;;
+      *) stack+=("$part") ;;
+    esac
+  done
+  for part in "${stack[@]}"; do norm="$norm/$part"; done
+  printf '%s\n' "${norm:-/}"
+}
 
 PATHS=()
 case "$1" in
@@ -122,8 +213,18 @@ for p in "${PATHS[@]}"; do
   case "$p" in
     "$root_n"/*) p=${p#"$root_n"/} ;;
   esac
+  # Also match where the path really leads: a source-named symlink that points
+  # at a test (or at the gate) is protected too.
+  resolved=""
+  real=$(resolve_path "$ROOT/$p")
+  root_real=$(resolve_path "$ROOT")
+  case "$real" in
+    "$root_real"/*) resolved=${real#"$root_real"/} ;;
+  esac
   for pattern in "${PATTERNS[@]}"; do
-    if printf '%s' "$p" | grep -Eq -- "$pattern"; then
+    if printf '%s' "$p" | grep -Eiq -- "$pattern" ||
+       { [ -n "$resolved" ] && [ "$resolved" != "$p" ] && printf '%s' "$resolved" | grep -Eiq -- "$pattern"; }; then
+      [ "$resolved" = "$p" ] || [ -z "$resolved" ] || p="$p -> $resolved"
       echo "Protected path: $p (matches '$pattern'). Ask the user before changing tests, the gate, hook configs, or CODEOWNERS." >&2
       blocked=1
       break

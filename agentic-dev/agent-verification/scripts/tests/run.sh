@@ -178,6 +178,61 @@ if command -v python3 >/dev/null 2>&1; then
     bash -c "printf '%s' '{\"toolName\":\"edit\",\"toolArgs\":{\"path\":\"tests/a.test.ts\"}}' | PATH='$NOJQ' '$A/copilot-protect.sh'"
 fi
 
+echo "# round 4"
+G="$SCRIPTS/run-gate.sh"
+printf '# gate command below\n\n   \n' > .agent-gate
+expect_exit "R4-1: comment-only/blank .agent-gate exits 3" 3 "$G"
+expect_out "R4-1: comment-only .agent-gate prints the setup message" "No gate configured: write the command to .agent-gate (step 1)" "$G"
+printf '   \n\t\n' > .agent-gate
+expect_exit "R4-1: whitespace-only .agent-gate exits 3" 3 "$G"
+printf '# comment\n   true   \n' > .agent-gate
+expect_exit "R4-1: leading comment skipped, command trimmed and run" 0 "$G"
+printf '  false\n' > .agent-gate
+expect_exit "R4-1: command without trailing newline still runs" 1 "$G"
+
+ln -s ../tests/a.test.ts src/link.ts
+ln -s tests tdir
+expect_exit "R4-3: source-named symlink to a test file is blocked" 2 "$P" src/link.ts
+expect_exit "R4-3: absolute path through a symlink to a test is blocked" 2 "$P" "$REPO/src/link.ts"
+expect_exit "R4-3: path through a symlinked tests directory is blocked" 2 "$P" tdir/a.test.ts
+expect_exit "R4-3: new file under a symlinked tests directory is blocked" 2 "$P" tdir/new.test.ts
+expect_exit "R4-3: plain source file still allowed" 0 "$P" src/new.ts
+MINBIN="$TMP/minbin"; mkdir -p "$MINBIN"
+for c in bash sh cat grep sed git readlink dirname basename head env tr mktemp rm; do
+  cpath=$(command -v "$c" 2>/dev/null) && ln -sf "$cpath" "$MINBIN/$c"
+done
+expect_exit "R4-3: symlink resolved by the bash fallback (no realpath, no python3)" 2 \
+  bash -c "PATH='$MINBIN' '$P' src/link.ts"
+expect_exit "R4-3: bash fallback still allows plain source" 0 \
+  bash -c "PATH='$MINBIN' '$P' src/new.ts"
+rm src/link.ts tdir
+
+mkdir -p Tests
+echo t > Tests/b.ts
+expect_exit "R4-4: Tests/ is blocked (case-insensitive)" 2 "$P" Tests/b.ts
+expect_exit "R4-4: SRC/A.TEST.TS is blocked (case-insensitive)" 2 "$P" src/A.TEST.TS
+expect_exit "R4-4: .AGENT-GATE is blocked (case-insensitive)" 2 "$P" .AGENT-GATE
+
+echo '{}' > package.json
+printf 'check:\n\ttrue\n' > Makefile
+echo 'npm run check' > .agent-gate
+expect_exit "R4-5: npm run gate auto-protects package.json" 2 "$P" package.json
+echo y >> package.json; git add package.json
+expect_exit "R4-5: staged package.json check change is blocked by --staged" 2 "$P" --staged
+expect_exit "R4-5: pre-commit blocks staged package.json change" 1 "$A/pre-commit"
+git reset -q --hard; git checkout -q -- . 2>/dev/null || true
+echo '{}' > package.json
+echo 'CI=1 pnpm test && npm run lint' > .agent-gate
+expect_exit "R4-5: chained pnpm/npm gate auto-protects package.json" 2 "$P" package.json
+echo 'make check' > .agent-gate
+expect_exit "R4-5: make gate auto-protects Makefile" 2 "$P" Makefile
+expect_exit "R4-5: make gate does not protect package.json" 0 "$P" package.json
+printf '# c\nmake check\n' > .agent-gate
+expect_exit "R4-5: gate command after a comment line still auto-protects Makefile" 2 "$P" Makefile
+echo 'grep -qx OK state.txt' > .agent-gate
+expect_exit "R4-5: shell gate does not protect package.json" 0 "$P" package.json
+rm -f package.json Makefile
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

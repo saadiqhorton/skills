@@ -72,7 +72,10 @@ def main():
         data = json.loads(path.read_text())
         old = {e.get("name"): e for e in data.get("plugins", []) if isinstance(e, dict)}
         new = []
-        for name, s in skills.items():
+        # Keep the existing order of listed skills; append new skills after them.
+        order = [n for n in old if n in skills] + [n for n in skills if n not in old]
+        for name in order:
+            s = skills[name]
             e = dict(old.get(name) or {})
             want = {"name": name, "source": "./" + s["dir"], "version": s["version"]}
             if not e:

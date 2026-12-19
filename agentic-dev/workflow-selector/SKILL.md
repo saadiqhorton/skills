@@ -1,22 +1,23 @@
 ---
 name: workflow-selector
-description: Use when a task may benefit from a Claude Code dynamic workflow but the right pattern isn't obvious. Classifies the task into one of 7 orchestration patterns (classify-and-act, fan-out-synthesize, adversarial-verify, generate-filter, tournament, loop-until-done, model-route) and returns a ready-to-paste prompt + JS template. Triggers on phrases like "use a workflow", "ultracode", or any task with N>=10 independent units, ranking needs, or adversarial rigor.
+description: Use when a task may benefit from a multi-agent workflow (a Claude Code dynamic workflow, parallel subagents in any agent, or a step-by-step fallback) but the right pattern isn't obvious. Classifies the task into one of 7 orchestration patterns (classify-and-act, fan-out-synthesize, adversarial-verify, generate-filter, tournament, loop-until-done, model-route) and returns a ready-to-paste prompt + JS template. Triggers on phrases like "use a workflow", "ultracode", or any task with N>=10 independent units, ranking needs, or adversarial rigor.
 license: MIT
+compatibility: Pattern selection works with any coding agent. The JS templates target the Claude Code dynamic workflow runtime, usable as a plan anywhere; other harnesses run the same pattern with subagents or step by step (see references/harnesses.md).
 metadata:
   author: Saadiq Horton
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 # Workflow Selector
 
-Classifies a freeform task into the right Claude Code **dynamic workflow** pattern, then hands back a copy-paste prompt + JS template. Source: Thariq's "A harness for every task" article (Jun 2 2026) + `code.claude.com/docs/en/workflows`.
+Classifies a freeform task into the right multi-agent **workflow** pattern, then hands back a prompt any agent can run, plus a JS template for runtimes that execute one. Source: Thariq's "A harness for every task" article (Jun 2 2026) + `code.claude.com/docs/en/workflows`.
 
 ## When to use
 
 - The user describes a task with N>=10 independent units (items to verify, files to migrate, claims to check, candidates to rank).
-- The user says "use a workflow", "ultracode", "set up a workflow", or "this needs more than one Claude".
+- The user says "use a workflow", "ultracode" (Claude Code's keyword, which any agent can treat as the same request), "set up a workflow", or "this needs more than one agent".
 - The user is stuck on a problem where a single context would either lose the plot (goal drift), get lazy (agentic laziness), or favor its own work (self-preferential bias).
-- The user is choosing between "Claude plan-and-execute in one context" vs. "spawn N subagents."
+- The user is choosing between "one agent plans and executes in one context" vs. "spawn N subagents."
 
 **Do NOT use** for: regular coding tasks under 10 files; tasks where the user wants to stay in conversation; tasks the user has already designed a workflow for.
 
@@ -51,27 +52,40 @@ Most real tasks compose 2-3 of these. Default order to try: **fan-out-synthesize
 3. **Check the runtime budget** (article limits: 100 agents/run, 25 tool calls/agent, 50 min max). If the task needs more, propose splitting or downscoping before running.
 
 4. **Output the recipe:**
-   - A `ultracode: <one-line task>` line the user can paste into Claude Code
-   - The matching JS template from `templates/`, with the user's task plugged in
-   - A "watch with `/workflows`" reminder
-   - A "save with `s` after a good run" reminder
+   - A `Run as a multi-agent workflow: <one-line task>` line the user can paste into any agent, with the modifiers written as plain instructions (`Stop only when: ...`, `Repeat every <interval>: ...`)
+   - How to run it in the user's harness, from `references/harnesses.md`
+   - The matching JS template from `templates/`, with the user's task plugged in (for harnesses that run workflow scripts)
+   - In Claude Code only (other harnesses skip these): the `ultracode:` form, the `/workflows` view, and saving with `s`
 
 ## Output format (always)
 
 ```
 🎯 Pattern: <name> (<one-line why>)
-🔁 Modifiers: <none | /goal "<completion requirement>" | /loop | /goal + /loop>
+🔁 Modifiers: <none | stop only when: "<completion requirement>" | repeat every <interval> | both>
 
+📋 Paste this into your agent:
+Run as a multi-agent workflow: <single-sentence task>[. Stop only when: <hard completion req>][. Repeat every <interval>: ...]
+
+🛠 How to run it here: <the row for this harness in references/harnesses.md>
+
+📜 Workflow script: templates/<name>.js (plug in your values at the top; for harnesses that run workflow scripts)
+```
+
+<!-- harness:start -->
+### Claude Code output (add these lines)
+
+```
 📋 Paste this into Claude Code:
 ultracode: <single-sentence task>[, /goal: <hard completion req>][, /loop every <interval>]
 
-📜 Workflow script: templates/<name>.js (plug in your values at the top)
-
 👀 Watch: /workflows   (↑↓ to inspect, p to pause, x to stop, s to save)
-💾 Save: press `s` in /workflows view once it works → ~/.claude/workflows/
+💾 Save: press `s` in /workflows view once it works → ~/.claude/workflows/ (or .claude/workflows/ in the project)
 
-⚠️  Limits: 100 agents/run · 25 tool calls/agent · 50min max
+⚠️  Limits: 100 agents/run · 25 tool calls/agent · 50min max (from the article; current docs list 1,000 agent() calls per run and 16 concurrent agents by default)
 ```
+
+Other harnesses ignore the `ultracode` keyword. They use the plain prompt above and the fallback in `references/harnesses.md`.
+<!-- harness:end -->
 
 ## Modifiers — `/goal` and `/loop`
 
@@ -106,7 +120,7 @@ The article is explicit: these are **not separate patterns**, they're **orthogon
 - The state to operate on changes over time (new tickets, new commits, new log lines)
 
 **Article's own example** (verbatim):
-> *"Pair triage workflows with /loop to have Claude do this continuously."*
+> *"Pair triage workflows with /loop to have Claude do this continuously."* (from the source article; applies to any agent)
 
 **Anti-patterns:**
 - Don't add `/loop` to a one-shot task. If they say "go through my 50 sessions ONCE," `/loop` is wrong
@@ -134,29 +148,33 @@ Use only when:
 Ask these three questions in order:
 1. **Is there a hard completion bar?** → add `/goal "<bar>"`
 2. **Is the task recurring?** → add `/loop every <interval>`
-3. **Neither?** → no modifiers, just `ultracode: <task>`
+3. **Neither?** → no modifiers, just `Run as a multi-agent workflow: <task>`
 
 ### Modifier syntax in the output
 
-Always include them in the `ultracode:` prompt line itself, not as separate instructions. Examples:
+Put the modifiers in the prompt itself, written as plain instructions, not as separate instructions. Examples:
 
 ```
-ultracode: mine #incidents for the past 6 months for recurring root causes /goal: cluster + verify at least 5 patterns
-```
-
-```
-ultracode: triage incoming support tickets /loop every 30m /goal: process all tickets in the queue
+Run as a multi-agent workflow: mine #incidents for the past 6 months for recurring root causes. Stop only when: cluster + verify at least 5 patterns
 ```
 
 ```
-ultracode: rename User to Account everywhere /goal: all files updated and tests pass
+Run as a multi-agent workflow: triage incoming support tickets. Repeat every 30m. Stop only when: process all tickets in the queue
 ```
 
-**Plain `ultracode:` (no modifier) is the default for one-shot tasks.** Don't add `/goal` or `/loop` by reflex.
+```
+Run as a multi-agent workflow: rename User to Account everywhere. Stop only when: all files updated and tests pass
+```
+
+**A plain prompt (no modifier) is the default for one-shot tasks.** Don't add a completion bar or a repeat interval by reflex.
+
+<!-- harness:start -->
+In Claude Code, the same three prompts use the keyword and modifier syntax: `ultracode: <task> /goal: <bar>` and `/loop every <interval>`. Codex also has a `/goal <objective>` command that sets a persistent target for a task ([docs](https://developers.openai.com/codex/cli/slash-commands)); in any other harness the plain wording above is the fallback.
+<!-- harness:end -->
 
 ## Examples (truncated — see `references/examples.md` for full prompts)
 
-- *"Go through my last 50 sessions and mine them for corrections I keep making and turn the recurring ones into CLAUDE.md rules"* → **loop-until-done** (mine) → **generate-filter** (distill) → **adversarial-verify** (check each rule would have prevented a real mistake)
+- *"Go through my last 50 sessions and mine them for corrections I keep making and turn the recurring ones into AGENTS.md (or CLAUDE.md) rules"* → **loop-until-done** (mine) → **generate-filter** (distill) → **adversarial-verify** (check each rule would have prevented a real mistake)
 - *"Use a workflow to dig through #incidents in Slack for the past six months and find recurring root causes where nobody has filed a ticket"* → **loop-until-done** (mine until no new findings)
 - *"Go through my blog post draft and verify every technical claim against the codebase"* → **fan-out-synthesize** (one agent per claim) → **adversarial-verify** (source-quality check)
 - *"Take 80 resumes, rank for backend role, double-check top 10"* → **fan-out-synthesize** (initial scoring) → **tournament** (top-10 pairwise)
@@ -166,10 +184,10 @@ ultracode: rename User to Account everywhere /goal: all files updated and tests 
 ## Pitfalls
 
 - **"Use a workflow" is not a task** — the user must have a specific thing they want done. If vague, ask one clarifying question: "What does success look like in one sentence?" Don't ask about the workflow choice itself.
-- **Don't pre-build the script for the user** — output the template + plug-points, let Claude Code write the script for the actual task. The whole point of dynamic workflows is that Claude writes them.
+- **Don't pre-build the script for the user** — output the template + plug-points, let the agent write the script or plan for the actual task. The whole point of a dynamic workflow is that the agent writes it.
 - **Workflows are not a default** — the article is explicit: most tasks don't need them. Push back on the user if they're reaching for a workflow on something the default harness handles fine. "Do you really need 5 reviewers on this?" is a legitimate question.
-- **Watch token cost** — `/workflows` view shows per-phase token totals. If a phase is burning >5x expected, pause and inspect.
-- **Save good runs** — pressing `s` in the workflow viewer turns the script into a slash command. The whole point of a workflow is that you re-run it. If a one-off doesn't get saved, it was probably the wrong tool.
+- **Watch token cost** — check per-phase token totals where the harness shows them (Claude Code: the `/workflows` view; otherwise any agent's own usage display). If a phase is burning >5x expected, pause and inspect.
+- **Save good runs** — keep a workflow that worked (in Claude Code, pressing `s` in the workflow viewer turns the script into a slash command; elsewhere, save the prompt or script in the repo as the fallback). The whole point of a workflow is that you re-run it. If a one-off doesn't get saved, it was probably the wrong tool.
 - **Resumable, not restartable** — if a workflow is interrupted (user action, terminal quit), resuming the session picks it up. You don't have to start over.
 
 ## Hard requirements (any task you accept)

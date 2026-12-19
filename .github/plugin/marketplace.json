@@ -1,0 +1,17 @@
+{
+  "name": "saadiqhorton-skills",
+  "owner": {
+    "name": "Saadiq Horton",
+    "url": "https://github.com/saadiqhorton"
+  },
+  "metadata": {
+    "description": "Agent skills by Saadiq Horton, bundled as one plugin."
+  },
+  "plugins": [
+    {
+      "name": "saadiq-skills",
+      "source": "./",
+      "description": "All agent skills from saadiqhorton/skills."
+    }
+  ]
+}

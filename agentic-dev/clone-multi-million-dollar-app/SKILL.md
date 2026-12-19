@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any coding agent (Codex, Claude Code, Cursor, OpenCode, Gemini) on Linux, macOS, or Windows.
 metadata:
   author: Saadiq Horton (saadiqhorton), Hermes Agent
-  version: "1.0.1"
+  version: "1.0.2"
   tags: "strategy, open-source, saas, ai-agents, product"
 ---
 
@@ -104,9 +104,7 @@ Nate's real numbers from the video:
 | Equivalent inference cost | ~$15,000 |
 | What he actually paid | ~$150 out-of-pocket on top of a **$200/mo Codex** plan |
 
-Plan economics: a **$200/mo Codex** plan delivers ~**$14k** of inference when
-maxed; a **$200/mo Claude Code** plan delivers only ~**$8k** — roughly **$6k
-less**. So the "free clone" is only cheap if you're already riding a maxed
+Plan economics: a **$200/mo Codex** plan delivers ~**$14k** of inference when maxed; a **$200/mo Claude Code** plan delivers only ~**$8k**, roughly **$6k less**. So the "free clone" is only cheap if you're already riding a maxed
 subscription.
 
 **It is not free forever.** To truly use it you'll send a few prompts every month

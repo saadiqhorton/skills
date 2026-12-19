@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any coding agent (Claude Code, Codex, Cursor, OpenCode, Gemini CLI, GitHub Copilot); OpenCode is fallback only (git pre-commit, CI, CODEOWNERS). Node.js for the fast-check and Playwright examples. Per-harness hook wiring and a git/CI fallback in references/hooks.md.
 metadata:
   author: Saadiq Horton
-  version: "1.0.0"
+  version: "1.0.1"
   tags: "testing, verification, agents, tdd, e2e, property-based-testing, tla-plus"
 ---
 

@@ -1,0 +1,9 @@
+# Lines exempt from the harness check in .github/scripts/check_harness.py.
+# Format: <path>:<line>  # reason
+agentic-dev/agent-verification/scripts/adapters/claude-protect.sh:2  # adapter for Claude Code's PreToolUse hook; the comment names the harness it adapts
+agentic-dev/agent-verification/scripts/adapters/claude-protect.sh:4  # adapter for Claude Code's PreToolUse hook; the comment names the harness it adapts
+agentic-dev/agent-verification/scripts/adapters/stop-gate.sh:11  # comment lists the repo-root fallback order, which reads CLAUDE_PROJECT_DIR and GEMINI_PROJECT_DIR
+agentic-dev/agent-verification/scripts/adapters/stop-gate.sh:33  # code reads CLAUDE_PROJECT_DIR then GEMINI_PROJECT_DIR as the repo root; behavior must not change
+agentic-dev/agent-verification/scripts/protect-tests.sh:18  # comment documents the repo-root fallback to CLAUDE_PROJECT_DIR
+agentic-dev/agent-verification/scripts/protect-tests.sh:30  # code falls back to CLAUDE_PROJECT_DIR for the repo root; behavior must not change
+agentic-dev/agent-verification/scripts/protect-tests.sh:105  # protected-path regex for Claude Code hook settings, beside the Codex, Gemini, Copilot and Cursor configs

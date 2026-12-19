@@ -13,6 +13,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_harness import check_harness  # noqa: E402
+from check_plugins import check_plugins, SKILLS_INDEX  # noqa: E402
+
 REPO = "saadiqhorton/skills"
 ROOT = Path(".")
 FORBIDDEN_DIRS = {"plan", "plans", ".plans", "archive", "archives"}
@@ -58,6 +62,8 @@ def skill_dirs(files):
         p = Path(f)
         if p.parts[0].startswith(".") or len(p.parts) < 2:
             continue
+        if p.parts[0] == SKILLS_INDEX.name:  # plugin index of symlinks, checked by check_plugins
+            continue
         categories.add(p.parts[0])
         if p.name == "SKILL.md":
             if len(p.parts) != 3:
@@ -66,7 +72,8 @@ def skill_dirs(files):
             skills[p.parent.name] = p.parent
     for f in files:
         p = Path(f)
-        if len(p.parts) >= 3 and not p.parts[0].startswith(".") and p.parts[1] not in skills:
+        if (len(p.parts) >= 3 and not p.parts[0].startswith(".") and p.parts[0] != SKILLS_INDEX.name
+                and p.parts[1] not in skills):
             err(f"{p.parts[0]}/{p.parts[1]}/: every folder under a category must be a skill with a SKILL.md.")
             skills[p.parts[1]] = None  # report once
     return {k: v for k, v in skills.items() if v}, categories
@@ -81,6 +88,18 @@ def props(skill_dir):
         return None
     return json.loads(subprocess.run([SKILLS_REF, "read-properties", str(skill_dir)],
                                      capture_output=True, text=True, check=True).stdout)
+
+
+def skill_versions(skills):
+    versions = {}
+    for name, d in skills.items():
+        try:
+            p = json.loads(subprocess.run([SKILLS_REF, "read-properties", str(d)],
+                                          capture_output=True, text=True, check=True).stdout)
+            versions[name] = (p.get("metadata") or {}).get("version")
+        except (subprocess.CalledProcessError, json.JSONDecodeError):
+            pass
+    return versions
 
 
 def check_skills(skills, categories):
@@ -161,6 +180,8 @@ def main():
     check_no_plans(files)
     skills, categories = skill_dirs(files)
     check_skills(skills, categories)
+    check_harness(files, skills.values(), err)
+    check_plugins(skills, skill_versions(skills), err)
     if "--base" in sys.argv:
         check_changelog_diff(sys.argv[sys.argv.index("--base") + 1])
     for e in errors:

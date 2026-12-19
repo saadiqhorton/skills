@@ -1,8 +1,8 @@
 # workflow-selector
 
-A Claude Code skill that classifies a freeform task into the right **dynamic workflow** pattern and hands back a copy-paste prompt + JS template.
+An [Agent Skills](https://agentskills.io/specification) skill that classifies a freeform task into the right **dynamic workflow** pattern and hands back a copy-paste prompt + JS template.
 
-Source: Thariq's "A harness for every task" article (Jun 2 2026) + the official [Claude Code workflows docs](https://code.claude.com/docs/en/workflows).
+Source: Thariq's "A harness for every task" article (Jun 2 2026) + the official [dynamic workflows docs](https://code.claude.com/docs/en/workflows).
 
 ## Install
 
@@ -14,24 +14,28 @@ npx skills add saadiqhorton/skills@workflow-selector
 npx skills add saadiqhorton/skills@workflow-selector -g
 
 # optional: verify structure (adjust path for agent + scope)
-python3 .claude/skills/workflow-selector/scripts/validate.py
+python3 <skill-dir>/scripts/validate.py
 ```
 
 ## Use
 
-In any Claude Code session, describe your task. When Claude detects the trigger conditions (N>=10 units, ranking needed, adversarial rigor, "use a workflow", "ultracode"), it loads this skill, classifies the task, and returns:
+In any coding agent session, describe your task. When the agent detects the trigger conditions (N>=10 units, ranking needed, adversarial rigor, "use a workflow", or Claude Code's "ultracode" keyword), it loads this skill, classifies the task, and returns:
 
 ```
 🎯 Pattern: <name> (<one-line why>)
 
-📋 Paste this into Claude Code:
-ultracode: <single-sentence task>
+📋 Paste this into your agent:
+Run as a multi-agent workflow: <single-sentence task>
+
+🛠 How to run it here: <see references/harnesses.md>
 
 📜 Workflow script: templates/<name>.js (plug in your values at the top)
 
-👀 Watch: /workflows
-💾 Save: press `s` in /workflows view once it works
 ```
+
+<!-- harness:start -->
+In Claude Code the prompt starts with the `ultracode` keyword, and the output adds `Watch: /workflows` and `Save: press s`. Other harnesses run the same pattern with subagents or step by step; see [`references/harnesses.md`](./references/harnesses.md).
+<!-- harness:end -->
 
 ## What's inside
 
@@ -72,28 +76,33 @@ workflow-selector/
 
 Read `references/pattern-rubric.md` for the full classifier.
 
-## Limits (from the article + docs)
+## Running it in each harness
 
-- **100 agents per run** (hard cap)
-- **25 tool calls per agent**
-- **50 min max runtime**
+[`references/harnesses.md`](./references/harnesses.md) lists how each harness runs several agents at once, with links to its docs, and a fallback for any agent: one subagent per unit if the harness has subagents, otherwise work through the units one at a time and keep the pattern's checks.
+
+<!-- harness:start -->
+### Claude Code limits and saving
+
+Other harnesses have their own limits; see `references/harnesses.md` for the fallback.
+
 - Trigger keyword: `ultracode` (v2.1.160+) or `workflow` (older)
 - Requires Claude Code v2.1.154+ and dynamic workflows enabled in `/config`
+- Article limits: 100 agents per run, 25 tool calls per agent, 50 min max runtime
+- Press `s` in the `/workflows` view after a successful run. The script becomes a slash command in `~/.claude/workflows/` or `.claude/workflows/`. The whole point of dynamic workflows is repeatability — if a one-off didn't get saved, it was probably the wrong tool.
+<!-- harness:end -->
 
-## Modifiers — `/goal` and `/loop`
+## Modifiers — completion bar and repeat
 
 These are **orthogonal to pattern selection** — they compose onto any pattern. See `SKILL.md` for the full guide.
 
 | Modifier | Use when | Example |
 |---|---|---|
-| `/goal "<bar>"` | Hard completion requirement (don't stop until X) | `/goal: at least 5 verified patterns` |
-| `/loop every <interval>` | Recurring task, run on a schedule | `/loop every 1h` |
-| `/goal + /loop` | Both — burns tokens, only when explicitly needed | `/loop every 30m /goal: process all open tickets` |
+| Stop only when `<bar>` | Hard completion requirement (don't stop until X) | `Stop only when: at least 5 verified patterns` |
+| Repeat every `<interval>` | Recurring task, run on a schedule | `Repeat every 1h` |
+| Both | Both — burns tokens, only when explicitly needed | `Repeat every 30m. Stop only when: process all open tickets` |
 | None | One-shot, bounded task | (default) |
 
-## Saving a good run
-
-Press `s` in the `/workflows` view after a successful run. The script becomes a slash command in `~/.claude/workflows/`. The whole point of dynamic workflows is repeatability — if a one-off didn't get saved, it was probably the wrong tool.
+In Claude Code these are written `/goal "<bar>"` and `/loop every <interval>`; other harnesses get the plain wording (any agent can follow it).
 
 ## License
 

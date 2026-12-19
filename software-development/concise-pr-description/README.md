@@ -31,6 +31,7 @@ npx skills add saadiqhorton/skills@concise-pr-description
 
 Or copy or symlink the whole `concise-pr-description/` folder (not just `SKILL.md`) into a skills directory. The folder name must stay `concise-pr-description`.
 
+<!-- harness:start -->
 | Harness | User-wide (all repos) | One repo | Checked |
 |---|---|---|---|
 | Claude Code | `~/.claude/skills/` | `.claude/skills/` | [docs](https://code.claude.com/docs/en/skills), Nov 28 2026 |
@@ -38,7 +39,7 @@ Or copy or symlink the whole `concise-pr-description/` folder (not just `SKILL.m
 | Cursor | `~/.cursor/skills/` or `~/.agents/skills/` | `.cursor/skills/` or `.agents/skills/` | [docs](https://cursor.com/docs/context/skills), Nov 28 2026 |
 | OpenCode | `~/.config/opencode/skills/` (also reads `~/.claude/skills`, `~/.agents/skills`) | `.opencode/skills/` (also `.claude/skills`, `.agents/skills`) | [docs](https://opencode.ai/docs/skills/), Nov 28 2026 |
 | Gemini CLI | `~/.gemini/skills/` or `~/.agents/skills/` | `.gemini/skills/` or `.agents/skills/` | [docs](https://geminicli.com/docs/cli/skills/), Nov 28 2026 |
-| VS Code (Copilot agent) | not checked | `.agents/skills/` | agentskills.io quickstart only |
+| GitHub Copilot | `~/.copilot/skills/` or `~/.agents/skills/` | `.github/skills/`, `.claude/skills/`, or `.agents/skills/` | [docs](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills), Dec 19 2026 |
 | Others (Amp, Goose, Windsurf, Junie, etc.) | not checked | try `.agents/skills/` | unverified |
 
 Notes:
@@ -53,12 +54,17 @@ cp -R concise-pr-description ~/.agents/skills/
 ln -sfn ~/.agents/skills/concise-pr-description ~/.claude/skills/concise-pr-description
 chmod +x ~/.agents/skills/concise-pr-description/scripts/*.sh
 ```
+<!-- harness:end -->
 
 For a team repo, commit it to `.agents/skills/concise-pr-description/` and add a `.claude/skills/concise-pr-description` symlink (or a copy, on Windows).
 
 ## Use
 
-The skill triggers on requests like "open a PR", "write the PR description", or "this PR text is a wall of text". You can also call it explicitly: `/concise-pr-description` (Claude Code, Cursor), `$concise-pr-description` (Codex), or `@concise-pr-description` (OpenCode).
+The skill triggers on requests like "open a PR", "write the PR description", or "this PR text is a wall of text". You can also call it explicitly by naming the skill in your request ("use concise-pr-description for this PR").
+
+<!-- harness:start -->
+Per harness: `/concise-pr-description` (Claude Code, Cursor), `$concise-pr-description` (Codex), `@concise-pr-description` (OpenCode). Gemini CLI and GitHub Copilot load a skill when the request matches it or names it.
+<!-- harness:end -->
 
 Screenshots are required for genuinely visual changes (UI, windows, TUIs, layout). Terminal output, log lines, exit codes, API responses, and test output go in fenced code blocks in Before/After, not screenshots.
 
@@ -94,7 +100,10 @@ skills-ref validate ./concise-pr-description
 
 ## Harness-specific extras (optional, not included)
 
+<!-- harness:start -->
+
 These aren't part of the open standard, and other harnesses ignore them:
 - Claude Code: `disable-model-invocation`, `allowed-tools`, and other frontmatter extensions.
 - Codex: `agents/openai.yaml` (display name, `allow_implicit_invocation`).
 - OpenCode: `metadata.opencode/autoinvoke`.
+<!-- harness:end -->

@@ -48,7 +48,7 @@ def main():
     else:
         errors += ok("frontmatter has 'description'")
 
-    # 4. Description is reasonably long (Claude Code uses this for skill matching)
+    # 4. Description is reasonably long (agents use this for skill matching)
     desc_match = re.search(r"description:\s*(.+?)(?=\n[a-z]+:|\Z)", fm, re.DOTALL)
     if desc_match and len(desc_match.group(1).strip()) < 50:
         errors += fail("description is too short (needs > 50 chars for skill matching)")

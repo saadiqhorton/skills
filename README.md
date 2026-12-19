@@ -8,17 +8,17 @@ A categorized collection of agentic dev, DevOps, and personal productivity skill
 
 | Skill | Version | Source | Purpose |
 |---|---|---|---|
-| [`workflow-selector/`](./agentic-dev/workflow-selector) | v0.2.1 | Thariq (Anthropic), Jun 2 2026 — *"A harness for every task: dynamic workflows in Claude Code"* | Classifies a freeform task into the right **Claude Code dynamic workflow** pattern (7 base + 3 compositions) and returns a copy-paste `ultracode:` prompt with the right `/goal` and `/loop` modifiers. Includes 10 ready-to-use ESM templates. |
-| [`clone-multi-million-dollar-app/`](./agentic-dev/clone-multi-million-dollar-app) | v1.0.1 | Self-authored; grounded in Nate Herk's video *"I Cloned Calendly and Now It's Free Forever"* (2026-08-28) | Rebuilds a $1M+ paid SaaS into a free, self-hostable, open-source (MIT) app with an AI coding agent. Agent-agnostic. Encodes the four-phase `/goal` seed prompt, the ~50-agent testing swarm loop, research-first scoping, the own-the-software-layer rule (UX/rebrand/performance), and the honest ~$15k-for-$200/mo economics. |
-| [`agent-verification/`](./agentic-dev/agent-verification) | v1.0.0 | Self-authored | Gives a coding agent checks it can run itself so it fixes its own mistakes: the five rules a check must meet, an audit of existing checks and one command that runs them all, end-to-end tests as a contract the agent cannot rewrite, unit/integration rules that stop the agent agreeing with itself (exact expectations, test-first, reproduction before fix), property-based tests, and TLA+ specs only where timing matters. |
+| [`workflow-selector/`](./agentic-dev/workflow-selector) | v0.3.0 | Thariq (Anthropic), Jun 2 2026 — *"A harness for every task: dynamic workflows in Claude Code"* | Classifies a freeform task into the right **multi-agent workflow** pattern (7 base + 3 compositions) and returns a prompt any agent can run with the right `/goal` and `/loop` modifiers. Includes 10 ready-to-use ESM templates. |
+| [`clone-multi-million-dollar-app/`](./agentic-dev/clone-multi-million-dollar-app) | v1.0.2 | Self-authored; grounded in Nate Herk's video *"I Cloned Calendly and Now It's Free Forever"* (2026-08-28) | Rebuilds a $1M+ paid SaaS into a free, self-hostable, open-source (MIT) app with an AI coding agent. Agent-agnostic. Encodes the four-phase `/goal` seed prompt, the ~50-agent testing swarm loop, research-first scoping, the own-the-software-layer rule (UX/rebrand/performance), and the honest ~$15k-for-$200/mo economics. |
+| [`agent-verification/`](./agentic-dev/agent-verification) | v1.0.1 | Self-authored | Gives a coding agent checks it can run itself so it fixes its own mistakes: the five rules a check must meet, an audit of existing checks and one command that runs them all, end-to-end tests as a contract the agent cannot rewrite, unit/integration rules that stop the agent agreeing with itself (exact expectations, test-first, reproduction before fix), property-based tests, and TLA+ specs only where timing matters. |
 
 ### `software-development/`
 
 | Skill | Version | Source | Purpose |
 |---|---|---|---|
 | [`production-python-code/`](./software-development/production-python-code) | v1.0.1 | Self-authored; verified against authoritative sources (Real Python, OWASP, Python docs) on 2026-02-03 | Writes, reviews, and refactors production-grade Python across eight design principles (cohesion/SRP, encapsulation, loose coupling, extensibility, portability, defensibility, testability, simplicity) with runnable bad→good examples for each. |
-| [`concise-pr-description/`](./software-development/concise-pr-description) | v1.2.1 | Self-authored; modeled on ThePrimeagen's automated Omarchy PRs (Nov 2026) and his video *"No AI Slop Manifesto"* | Writes short pull request descriptions in a before/after shape (plain title, two-line opening, Before/After screenshots or fenced output, numbered repro steps) instead of walls of text. Bundles scripts that capture visual screenshots, mark them with red boxes, attach them with `gh --attach`, and lint the PR body. |
-| [`make-it-better/`](./software-development/make-it-better) | v1.0.0 | Self-authored | Makes ONE high-impact improvement to frontend UI or backend code quality in a focused pass without bloat: picks the layer (frontend/UI, backend/logic, full-stack), keeps the change small, verifies with the existing tests or typechecks, and summarizes the upgrade in 3 bullet points. Explicit invocation only. |
+| [`concise-pr-description/`](./software-development/concise-pr-description) | v1.2.2 | Self-authored; modeled on ThePrimeagen's automated Omarchy PRs (Nov 2026) and his video *"No AI Slop Manifesto"* | Writes short pull request descriptions in a before/after shape (plain title, two-line opening, Before/After screenshots or fenced output, numbered repro steps) instead of walls of text. Bundles scripts that capture visual screenshots, mark them with red boxes, attach them with `gh --attach`, and lint the PR body. |
+| [`make-it-better/`](./software-development/make-it-better) | v1.0.1 | Self-authored | Makes ONE high-impact improvement to frontend UI or backend code quality in a focused pass without bloat: picks the layer (frontend/UI, backend/logic, full-stack), keeps the change small, verifies with the existing tests or typechecks, and summarizes the upgrade in 3 bullet points. Explicit invocation only. |
 | [`repo-docs/`](./software-development/repo-docs) | v1.0.0 | Self-authored; follows Keep a Changelog, SemVer, Conventional Commits, and the Contributor Covenant | Audits, fixes and maintains a public GitHub repo's docs: README, `docs/`, CHANGELOG and release notes, and community files picked by project type. Four modes (full audit, after a code change, release, single task). Edits directly, commits locally without pushing, and reports. Bundles stdlib Python scripts that check links/anchors and scan for secrets and internal leaks. Agent-agnostic. |
 
 ## Install
@@ -49,6 +49,63 @@ npx skills add saadiqhorton/skills --all
 ```
 
 Requires Node.js (for `npx`). See the [skills CLI docs](https://github.com/vercel-labs/skills) for more options (`--copy`, `--yes`, multi-agent install, etc.).
+
+### Install as a plugin
+
+The repo also ships plugin and marketplace manifests, so each harness can install the skills with its own plugin system. Details and sources: [`PLUGIN-MANIFESTS.md`](./PLUGIN-MANIFESTS.md).
+
+**Any agent (skills CLI)**
+
+```bash
+npx skills add saadiqhorton/skills --all
+```
+
+<!-- harness:start -->
+**Claude Code** — one plugin per skill
+
+```text
+/plugin marketplace add saadiqhorton/skills
+/plugin install repo-docs@saadiqhorton-skills
+```
+
+**Cursor** — one plugin per skill. The manifest follows Cursor's documented marketplace format; it has not been installed in Cursor yet.
+
+In Customize, choose From GitHub Repository and enter `saadiqhorton/skills`, then install the skills you want. On Teams and Enterprise plans, an admin can import the repo as a team marketplace instead.
+
+**Codex** — all skills as one plugin, `saadiq-skills`
+
+```bash
+codex plugin marketplace add saadiqhorton/skills
+codex plugin add saadiq-skills@saadiqhorton-skills
+```
+
+Or add the marketplace, then install from `/plugins` in Codex.
+
+**Gemini CLI** — all skills as one extension
+
+```bash
+gemini extensions install https://github.com/saadiqhorton/skills
+```
+
+To install one category without the extension: `gemini skills install https://github.com/saadiqhorton/skills --path software-development`.
+
+**OpenCode** — no plugin format for skills; point the `skills` setting at the category folders in a clone of this repo
+
+```json
+{
+  "skills": ["/path/to/skills/agentic-dev", "/path/to/skills/software-development"]
+}
+```
+
+**GitHub Copilot** — all skills as one plugin, `saadiq-skills`
+
+```bash
+copilot plugin marketplace add saadiqhorton/skills
+copilot plugin install saadiq-skills@saadiqhorton-skills
+```
+<!-- harness:end -->
+
+Any harness can also use the skills CLI above, which works the same everywhere.
 
 ## Versioning
 

@@ -4,7 +4,7 @@ description: Upgrade frontend UI or backend code quality in one focused pass wit
 license: MIT
 metadata:
   author: Saadiq Horton
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Make it better

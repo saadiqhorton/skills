@@ -1,0 +1,54 @@
+{
+  "name": "saadiqhorton-skills",
+  "owner": {
+    "name": "Saadiq Horton",
+    "url": "https://github.com/saadiqhorton"
+  },
+  "metadata": {
+    "description": "Agent skills by Saadiq Horton. Each skill installs as its own plugin."
+  },
+  "plugins": [
+    {
+      "name": "agent-verification",
+      "source": "./agentic-dev/agent-verification",
+      "version": "1.0.1",
+      "description": "Set up automated checks a coding agent can run itself, so it catches and fixes its own mistakes before asking for review — typecheck, lint, build, unit, integration, end-to-end, property-based tests, and TLA+ specs for concurrency."
+    },
+    {
+      "name": "clone-multi-million-dollar-app",
+      "source": "./agentic-dev/clone-multi-million-dollar-app",
+      "version": "1.0.2",
+      "description": "Rebuild a paid SaaS app as a free, self-hosted open-source app with an AI coding agent."
+    },
+    {
+      "name": "workflow-selector",
+      "source": "./agentic-dev/workflow-selector",
+      "version": "0.3.0",
+      "description": "Pick the right multi-agent workflow pattern for a task and get a ready-to-run prompt."
+    },
+    {
+      "name": "concise-pr-description",
+      "source": "./software-development/concise-pr-description",
+      "version": "1.2.2",
+      "description": "Write short pull request descriptions in a before/after shape, with screenshots and repro steps."
+    },
+    {
+      "name": "make-it-better",
+      "source": "./software-development/make-it-better",
+      "version": "1.0.1",
+      "description": "Make one focused, high-impact improvement to frontend UI or backend code quality."
+    },
+    {
+      "name": "production-python-code",
+      "source": "./software-development/production-python-code",
+      "version": "1.0.1",
+      "description": "Write, review, and refactor production-grade Python using eight design principles."
+    },
+    {
+      "name": "repo-docs",
+      "source": "./software-development/repo-docs",
+      "version": "1.0.0",
+      "description": "Audit, fix, and maintain the documentation of a public-facing GitHub repository."
+    }
+  ]
+}

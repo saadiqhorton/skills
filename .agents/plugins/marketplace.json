@@ -1,0 +1,20 @@
+{
+  "name": "saadiqhorton-skills",
+  "plugins": [
+    {
+      "name": "saadiq-skills",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ],
+  "interface": {
+    "displayName": "Saadiq Horton skills"
+  }
+}

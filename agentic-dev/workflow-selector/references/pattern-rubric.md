@@ -155,7 +155,7 @@ After picking the pattern stack, decide on `/goal` and `/loop`:
 | "don't stop until", "make sure", "all N done", "until X is true" | `/goal "<completion bar>"` |
 | "every hour", "continuously", "monitor", "watch for", "keep an eye on" | `/loop every <interval>` |
 | Both of the above | `/goal + /loop` (warn the user about token cost) |
-| Neither | No modifier (plain `ultracode:`) |
+| Neither | No modifier (plain prompt) |
 
 **Rule of thumb:** The article's authors default to `/goal` on fan-out-synthesize, adversarial-verify, and loop-until-done. They default to `/loop` on triage-style tasks. The default for everything else is no modifier.
 

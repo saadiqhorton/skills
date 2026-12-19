@@ -5,6 +5,13 @@ All notable changes to this repo are documented here. The format is based on [Ke
 ## [Unreleased]
 
 ### Added
+- **Plugin manifests** for installing the skills through each harness's own plugin system
+  - Claude Code and Cursor: `.claude-plugin/marketplace.json` and `.cursor-plugin/marketplace.json`, one plugin per skill, versions matching each `metadata.version`
+  - Codex: `.codex-plugin/plugin.json` (one `saadiq-skills` plugin whose `skills` lists the category folders) and the repo marketplace `.agents/plugins/marketplace.json`
+  - GitHub Copilot: `.github/plugin/marketplace.json`; Gemini CLI: `gemini-extension.json`; both read skills through `skills/<name>` symlinks to the category folders
+  - OpenCode has no skill plugin format; its `skills` setting takes the category folders directly
+  - CI (`check_plugins.py`) checks the manifests parse, list every skill, point at paths that exist, and keep versions in sync; `sync_plugins.py` registers a new skill in one command
+  - README gets an "Install as a plugin" section per harness; `PLUGIN-MANIFESTS.md` records the layout, sources, and what was tested live
 - **`agent-verification` v1.0.0** — new skill in `agentic-dev/`
   - Gives a coding agent automated checks it can run itself so it catches its own mistakes before asking for a review
   - Five rules a usable check must meet (one step, clear pass/fail, useful failure message, deterministic, fast)
@@ -37,6 +44,19 @@ All notable changes to this repo are documented here. The format is based on [Ke
   - Verified against authoritative sources (Real Python, OWASP, Python docs) on 2026-02-03
 
 ### Changed
+- **`agent-verification` v1.0.1** — hook docs marked as per-harness sections
+  - The Claude Code, Codex, Cursor, Gemini CLI, and GitHub Copilot sections and the status table in `references/hooks.md` sit in `harness:start`/`harness:end` sections; each hook section also points to the universal git pre-commit, CI, and review fallback
+  - The repo-root note in `hooks.md` names `GEMINI_PROJECT_DIR` next to `CLAUDE_PROJECT_DIR`
+  - Script lines that must name `CLAUDE_PROJECT_DIR`, `.claude/settings`, or the Claude Code adapter are listed with reasons in `.github/harness-allowlist.txt`; script behavior is unchanged
+- **`workflow-selector` v0.3.0** — works with any coding agent, not only Claude Code
+  - Output prompt is now plain wording (`Run as a multi-agent workflow: ...`, `Stop only when: ...`, `Repeat every ...`); the `ultracode:` form, `/workflows`, and saving with `s` are kept in a marked Claude Code section
+  - New `references/harnesses.md`: how Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and GitHub Copilot run several agents, with doc links, plus a step-by-step fallback for any agent
+  - Validator path in the README is `<skill-dir>/scripts/validate.py` instead of `.claude/skills/...`; `CLAUDE.md` and `AskUserQuestion` references now name the portable equivalent
+  - Adds `compatibility` frontmatter; templates unchanged apart from marked header comments (whole file for `session-rule-miner.js`)
+- **`make-it-better` v1.0.1** — README invocation works in any harness: name the skill in your request, with per-harness forms in a marked table; notes that `disable-model-invocation` is also documented by Cursor and OpenCode, and that Codex uses `allow_implicit_invocation`
+- **`concise-pr-description` v1.2.2** — README adds naming the skill as the harness-neutral way to call it, fills in GitHub Copilot skill locations, and marks its per-harness tables
+- **`clone-multi-million-dollar-app` v1.0.2** — SKILL.md puts the Codex and Claude Code plan comparison on one line (no behavior change)
+- **Repo checks (CI)** — `.github/scripts/check_repo.py` now flags Claude-only terms in skill files (`check_harness.py`) unless the line names another harness or a fallback, sits in a section marked `<!-- harness:start -->` / `<!-- harness:end -->` that gives another harness or a fallback, or is listed in `.github/harness-allowlist.txt`
 - **`concise-pr-description` v1.2.0** — slim `SKILL.md`; screenshots required only for visual changes
   - Terminal output, log lines, exit codes, API responses, and test output may be fenced code blocks in Before/After
   - Capture, annotate, and attach detail moved into `references/screenshots.md`

@@ -1,0 +1,16 @@
+{
+  "name": "saadiq-skills",
+  "version": "1.0.0",
+  "description": "All agent skills from saadiqhorton/skills.",
+  "author": {
+    "name": "Saadiq Horton",
+    "url": "https://github.com/saadiqhorton"
+  },
+  "homepage": "https://github.com/saadiqhorton/skills",
+  "repository": "https://github.com/saadiqhorton/skills",
+  "license": "MIT",
+  "skills": [
+    "./agentic-dev/",
+    "./software-development/"
+  ]
+}

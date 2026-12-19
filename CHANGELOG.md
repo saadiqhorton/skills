@@ -12,6 +12,12 @@ All notable changes to this repo are documented here. The format is based on [Ke
   - OpenCode has no skill plugin format; its `skills` setting takes the category folders directly
   - CI (`check_plugins.py`) checks the manifests parse, list every skill, point at paths that exist, and keep versions in sync; `sync_plugins.py` registers a new skill in one command
   - README gets an "Install as a plugin" section per harness; `PLUGIN-MANIFESTS.md` records the layout, sources, and what was tested live
+- **`agent-verification` v1.0.0** — new skill in `agentic-dev/`
+  - Gives a coding agent automated checks it can run itself so it catches its own mistakes before asking for a review
+  - Five rules a usable check must meet (one step, clear pass/fail, useful failure message, deterministic, fast)
+  - Workflow: audit existing checks, make one pass command, end-to-end tests as an agent-proof contract, exact-expectation unit and integration rules, property-based tests, TLA+ specs checked with TLC, only where timing matters, protecting tests from the agent with hooks and CI
+  - Bundles harness-neutral scripts (`protect-tests.sh`, `run-gate.sh`, per-harness adapters, a git pre-commit hook), `references/hooks.md` (per-harness wiring and the git/CI/review fallback), and `references/examples.md` (gate script, Playwright skeleton, fast-check property); passes `skills-ref validate`
+  - Script fixes after review: the guard also protects `.agent-gate`, the copied scripts, harness hook configs, and `CODEOWNERS` (extra patterns in `.agent-protect`); absolute and `../` paths are matched relative to the repo root; staged renames are caught; the stop gate finds the repo root from a subfolder; no built-in `npm run check` default, and a missing `.agent-gate` blocks once with a setup message; `spec/` and `*_spec.rb` patterns; adapters fail closed on unreadable input; `copilot-protect.sh` uses `json-field.sh` and reads apply_patch input. Adds `scripts/tests/run.sh`, run in CI, and a per-harness status table in `references/hooks.md`; round 4: a blank or comment-only `.agent-gate` counts as missing, symlinks are resolved and matching ignores case, the guard auto-protects `package.json`/`Makefile` and similar when the gate runs `npm`/`make`, and CI always runs the protected-path check; round 5: file names that look like mode flags (`--help`, `--staged`, ...) are checked as paths, with a `--stdin0` mode for CI; symlinks, dangling symlinks, `..` after a symlink, and a symlinked repo root are resolved physically; chained gates split portably; CRLF `.agent-protect`/`.agent-gate` work; `python -m pytest` and `uv run pytest` protect the pytest config; regex characters in gate script names are escaped; Copilot read-only tools can read tests
 - **`repo-docs` v1.0.0** — new skill in `software-development/`
   - Audits, fixes and maintains a public GitHub repo's docs: README, `docs/`, CHANGELOG, release notes, and community files picked by project type
   - Four modes: full audit, after a code change, release, single task
@@ -38,6 +44,10 @@ All notable changes to this repo are documented here. The format is based on [Ke
   - Verified against authoritative sources (Real Python, OWASP, Python docs) on 2026-02-03
 
 ### Changed
+- **`agent-verification` v1.0.1** — hook docs marked as per-harness sections
+  - The Claude Code, Codex, Cursor, Gemini CLI, and GitHub Copilot sections and the status table in `references/hooks.md` sit in `harness:start`/`harness:end` sections; each hook section also points to the universal git pre-commit, CI, and review fallback
+  - The repo-root note in `hooks.md` names `GEMINI_PROJECT_DIR` next to `CLAUDE_PROJECT_DIR`
+  - Script lines that must name `CLAUDE_PROJECT_DIR`, `.claude/settings`, or the Claude Code adapter are listed with reasons in `.github/harness-allowlist.txt`; script behavior is unchanged
 - **`workflow-selector` v0.3.0** — works with any coding agent, not only Claude Code
   - Output prompt is now plain wording (`Run as a multi-agent workflow: ...`, `Stop only when: ...`, `Repeat every ...`); the `ultracode:` form, `/workflows`, and saving with `s` are kept in a marked Claude Code section
   - New `references/harnesses.md`: how Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and GitHub Copilot run several agents, with doc links, plus a step-by-step fallback for any agent

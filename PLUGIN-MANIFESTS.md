@@ -26,7 +26,7 @@ python3 .github/scripts/sync_plugins.py
 
 It adds the skill to both per-skill marketplaces (with its version), adds its `skills/` symlink, and adds a new category folder to `.codex-plugin/plugin.json` if needed. `python3 .github/scripts/check_repo.py` fails when any manifest is out of sync and prints the line to add.
 
-`agent-verification` (PR #9) is not on `main` yet. After it merges, the same command registers it. By hand it is three lines: one entry in `.claude-plugin/marketplace.json`, one in `.cursor-plugin/marketplace.json`, and `ln -s ../agentic-dev/agent-verification skills/agent-verification`. Codex needs nothing because `./agentic-dev/` is already listed.
+`agent-verification` was registered this way after PR #9 merged. By hand it is three lines: one entry in `.claude-plugin/marketplace.json`, one in `.cursor-plugin/marketplace.json`, and `ln -s ../agentic-dev/agent-verification skills/agent-verification`. Codex needs nothing because `./agentic-dev/` is already listed.
 
 ## Checks
 
@@ -39,6 +39,8 @@ It adds the skill to both per-skill marketplaces (with its version), adds its `s
 - `claude plugin validate .` passes, when the `claude` CLI is installed.
 
 ## Validation, Dec 19 2026
+
+Re-checked after `agent-verification` (PR #9) merged: Claude Code, Codex, Copilot CLI, Gemini CLI, and OpenCode each loaded all 7 skills. Cursor is still docs only.
 
 | Harness | How it was checked | Result |
 |---|---|---|

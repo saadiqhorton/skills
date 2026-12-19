@@ -9,6 +9,12 @@
   },
   "plugins": [
     {
+      "name": "agent-verification",
+      "source": "./agentic-dev/agent-verification",
+      "version": "1.0.1",
+      "description": "Set up automated checks a coding agent can run itself, so it catches and fixes its own mistakes before asking for review — typecheck, lint, build, unit, integration, end-to-end, property-based tests, and TLA+ specs for concurrency."
+    },
+    {
       "name": "clone-multi-million-dollar-app",
       "source": "./agentic-dev/clone-multi-million-dollar-app",
       "version": "1.0.2",

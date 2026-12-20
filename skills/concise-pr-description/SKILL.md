@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs git and a POSIX shell (bash for capture.sh). Optional - gh 2.99+ (image upload), freeze + rsvg-convert or aha + Chrome (terminal shots), Playwright or Chrome (web), grim/maim/screencapture/PowerShell (windows), ImageMagick (boxes, labels).
 metadata:
   author: Saadiq Horton
-  version: "1.2.3"
+  version: "1.3.0"
   style-source: "Modeled on ThePrimeagen's automated Omarchy PRs (github.com/omacom/omarchy, Nov 2026). Not affiliated."
 ---
 
@@ -38,7 +38,7 @@ Optional sections, in this order, only when they have real content: `## More cas
 
 Paths like `scripts/capture.sh` are relative to this skill's directory. Run them from the repository you are writing the PR for, using the full path to the skill's `scripts/` folder (for example `bash <skill-dir>/scripts/capture.sh doctor`).
 
-- `scripts/collect-pr-context.sh`: base branch, commits, diffstat, issue references
+- `scripts/collect-pr-context.sh`: base branch, commits, diffstat, issue references. It fetches the base first and warns about a stale base, unpushed commits, and commits that look unrelated
 - `scripts/capture.sh`: Before/After screenshots (terminal, web, windows, mobile), red boxes, `before-after`
 - `scripts/capture.ps1`: window and screen capture on Windows
 - `scripts/attach-images.sh`: prints the screenshot tables and the `gh --attach` command
@@ -71,6 +71,14 @@ Run the bundled script from the repo root (use the skill directory path, not a r
 sh <skill-dir>/scripts/collect-pr-context.sh            # base is detected
 sh <skill-dir>/scripts/collect-pr-context.sh origin/dev # or name the base
 ```
+
+The script fetches the base's remote branch first (best effort, 20-second limit; `COLLECT_FETCH_TIMEOUT` changes it, `COLLECT_NO_FETCH=1` skips it) and compares against the fresh remote base. Apart from that fetch it only reads. Read the warnings under `== BASE ==`:
+
+- `could not fetch ...`: the base may be stale.
+- `local origin/main was stale`: the fetch moved the base; the merge-base is computed from the fresh one.
+- `not up to date with origin/main`: the branch started before the current base.
+
+Each commit under `== COMMITS (oldest first) ==` can carry flags. `[unpushed]` means the commit is not on the branch's upstream. `[unrelated? ...]` means the commit looks like it came from somewhere else: it also exists on another local branch that is not a copy of this branch (not one that contains HEAD or points at an earlier commit of this branch's own line), or a merge brought it in from a branch that started from a base older than the merge-base. On a detached HEAD the other-branch check is skipped. The tag is a hint, not proof: check each tagged commit against the diff, and leave it out of the description only if it really doesn't belong to this PR. Mention in your report which commits you left out.
 
 If you can't run the script, use `git log --reverse --format='%h %s%n%b' origin/<base>..HEAD` and `git diff --stat` / `git diff` against that base (or `gh pr view --json baseRefName` to find it). Read the actual diff, not only the commit subjects. If the conversation already explains the bug (an issue, an error log, a user report), use it.
 
@@ -112,7 +120,7 @@ Templates for each shape are in [assets/pr-template.md](assets/pr-template.md).
 
 Screenshots are required for genuinely visual changes (UI, windows, TUIs, layout). Terminal output, log lines, exit codes, API responses, and test output go in fenced code blocks in Before/After, where they stay copyable and searchable. Skip both only when nothing can be seen (a pure refactor, docs, a dependency bump), and then say "no behavior change".
 
-For screenshots, start with `bash <skill-dir>/scripts/capture.sh doctor`. Then capture both sides with one command when you can:
+For screenshots, start with `bash <skill-dir>/scripts/capture.sh doctor`. It finds Playwright in the repo root, in workspace packages (pnpm or npm/yarn workspaces), and in pnpm's `node_modules/.pnpm`, the same way `capture.sh web` does. When Playwright is found, it launches its Chromium headless to check that it runs. If the launch fails, it lists the missing system libraries and suggests `npx playwright install-deps chromium` (or `npx playwright install --with-deps chromium`). Then capture both sides with one command when you can:
 
 ```sh
 bash <skill-dir>/scripts/capture.sh before-after --base origin/main -- term -- 'bin/tool --flag'
@@ -140,7 +148,7 @@ Leave these out:
 
 - `Summary`, `Overview`, `Changes`, `Changes made`, `Motivation`, `Background`, `Impact`, `Testing`, `Test plan`, and `Notes` headings.
 - File-by-file changelogs. The diff already shows them.
-- Checkbox lists, emoji, bold on every other phrase, and headings below `##`.
+- Checkbox lists, emoji, bold on every other phrase, and headings below `##`. A required attribution footer at the very end is the exception for emoji (see Gotchas).
 - Restating the code, line counts, praise for the change ("robust", "comprehensive", "seamless"), and closing summaries.
 - Test details. Put "how the test works" in the commit message. In the PR, at most one line under `## Verify` or one sentence in the opening, such as "Adds a test that fails without the fix."
 
@@ -213,3 +221,4 @@ There are more annotated examples, and the anti-patterns they replace, in [refer
 - **Public images.** Screenshots on a public fork or PR are public. Check for tokens, emails, hostnames, and other open windows before attaching.
 - **Big PRs.** If you need more than one opening paragraph to explain the change, the PR is probably several changes. Suggest splitting it before writing a long body.
 - **Repo templates win.** If the repo has `.github/pull_request_template.md`, keep its required headings and fill each one in this tight style. Don't drop sections a maintainer asked for. If the checker FAILs on one of those required headings, keep the heading and ignore that FAIL.
+- **Required attribution footers are exempt.** Some repos or harnesses require a footer at the end of the body, such as "🤖 Generated with …" or a `Co-authored-by:` line. `check-pr-body.sh` ignores that trailing block, including a `---` line just above it, for the emoji check and the word counts. It recognizes a trailing "Generated with/by …" line (with or without a leading emoji), git trailers (`Co-authored-by:`, `Signed-off-by:`, `Generated-by:`), and lines matching an extended regex in `CHECK_PR_BODY_FOOTER_ALLOWLIST` or in `.github/pr-body-footer-allowlist` (one regex per line; `CHECK_PR_BODY_FOOTER_ALLOWLIST_FILE` names another file). Keep such a footer when it is required. Emoji anywhere else is still a FAIL.

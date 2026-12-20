@@ -48,6 +48,14 @@ All notable changes to this repo are documented here. The format is based on [Ke
   - Verified against authoritative sources (Real Python, OWASP, Python docs) on 2026-02-03
 
 ### Changed
+- **`concise-pr-description` v1.3.0**: fixes four script gaps found while using the skill on a real repo
+  - `capture.sh`: Playwright lookup now covers workspace packages (`pnpm-workspace.yaml`, `package.json` `workspaces`, or a bounded two-level search) and pnpm's `node_modules/.pnpm`; `web` and `doctor` share it
+  - `capture.sh doctor`: reports where Playwright's Chromium is, launches it headless with a timeout, and on failure lists missing system libraries and suggests `npx playwright install-deps chromium` or `npx playwright install --with-deps chromium`
+  - `collect-pr-context.sh`: fetches the base first (best effort, with a timeout) and warns if the fetch fails or the local base was stale; compares against the fresh remote base; marks commits not on the branch's upstream `[unpushed]` and commits that also exist on another local branch or start from an older base `[unrelated?]`
+  - `check-pr-body.sh`: a required attribution footer at the end ("Generated with …", `Co-authored-by:`, or a line matching `CHECK_PR_BODY_FOOTER_ALLOWLIST` or `.github/pr-body-footer-allowlist`) no longer counts for the emoji check or word counts; emoji elsewhere is still a FAIL
+  - New `scripts/tests/run.sh` regression tests for these fixes
+  - `capture.sh doctor`: finds the headless shell that headless launch uses, so `--only-shell` installs are checked instead of reported missing; the timeout fallback used when `timeout` is missing (default macOS) no longer waits for the full limit after a successful launch
+  - Review fixes: `[unrelated?]` no longer tags a PR's own commits (backup branches, after merging the base, detached HEAD); the footer exemption covers at most 3 trailing lines; the allowlist file accepts CRLF; with `PLAYWRIGHT_BROWSERS_PATH=0` doctor reports the `.local-browsers` path it launches; CI installs Playwright and Chromium so the Playwright tests run
 - **`agent-verification` v1.1.0** — OpenCode and Pi now have their own adapters instead of the fallback only
   - `references/hooks.md`: OpenCode (V1 and V2) and Pi sections with doc links, wiring, and live-test status; status table rows for both
   - The guard also protects `.pi/extensions/` and `.pi/settings.json`

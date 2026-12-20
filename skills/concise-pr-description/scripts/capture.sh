@@ -5,7 +5,7 @@
 # Usage: capture.sh [options] <command> [args]
 #
 # Commands
-#   doctor                         show OS, display server, available tools, install hints
+#   doctor                         show OS, display server, available tools, install hints, and whether Playwright's Chromium launches
 #   term  [-- ] CMD...             run CMD with colors forced and render its real output to PNG
 #   term  --ansi-file FILE         render saved terminal output (ANSI colors kept)
 #   tape  FILE.tape                run a vhs tape (interactive TUIs); uses its Screenshot/Output
@@ -35,7 +35,7 @@
 #   --full-page        web: capture the full scrolling page
 #   --prompt TEXT      term: prompt shown before the command (default "$")
 #   --renderer R       term: force freeze | aha | plain (default: first that works)
-#   (web looks for Playwright in ./node_modules, $CAPTURE_PLAYWRIGHT_DIR/node_modules, then the global npm root)
+#   (web looks for Playwright in ./node_modules, $CAPTURE_PLAYWRIGHT_DIR/node_modules, workspace packages, node_modules/.pnpm, then the global npm root)
 #   --show-exit        term: append "[exit N]" after the output
 #   --title TEXT       term/window title text
 #
@@ -91,6 +91,148 @@ find_chrome() {
            "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"; do
     [ -x "$c" ] && { echo "$c"; return 0; }
   done
+  return 1
+}
+
+# NODE_PATH entries to search for Playwright:
+#   ./node_modules, $CAPTURE_PLAYWRIGHT_DIR/node_modules, the workspace root and its
+#   node_modules, every workspace package listed in pnpm-workspace.yaml or in the
+#   "workspaces" field of package.json, a bounded search for */node_modules/playwright
+#   and */*/node_modules/playwright (nested node_modules skipped), pnpm's
+#   node_modules/.pnpm/playwright@*/node_modules, and the global npm root.
+playwright_paths() {
+  root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+  out="$(pwd)/node_modules"
+  [ -n "${CAPTURE_PLAYWRIGHT_DIR:-}" ] && out="$out:$CAPTURE_PLAYWRIGHT_DIR/node_modules"
+  out="$out:$root/node_modules:$root"
+  pats=""
+  if [ -f "$root/pnpm-workspace.yaml" ]; then
+    pats=$(sed -n 's/^[[:space:]]*-[[:space:]]*//p' "$root/pnpm-workspace.yaml" | sed 's/[[:space:]]*#.*$//; s/^["'\'']//; s/["'\'']$//')
+  fi
+  if [ -f "$root/package.json" ] && have node; then
+    pats="$pats
+$(node -e 'try{const w=require(process.argv[1]).workspaces;const a=Array.isArray(w)?w:(w&&w.packages)||[];console.log(a.join("\n"))}catch(e){}' "$root/package.json" 2>/dev/null)"
+  fi
+  oldifs=$IFS; IFS='
+'
+  for pat in $pats; do
+    case "$pat" in ''|'!'*) continue ;; esac
+    for d in "$root"/$pat; do
+      [ -d "$d/node_modules/playwright" ] && out="$out:$d/node_modules"
+      [ -d "$d/node_modules/@playwright/test" ] && out="$out:$d/node_modules"
+    done
+  done
+  IFS=$oldifs
+  # Bounded search, two levels deep, never inside a node_modules folder.
+  for d in "$root"/*/node_modules "$root"/*/*/node_modules; do
+    case "$d" in */node_modules/*/node_modules) continue ;; esac
+    [ -d "$d/playwright" ] && out="$out:$d"
+  done
+  for d in "$root"/node_modules/.pnpm/playwright@*/node_modules "$root"/*/node_modules/.pnpm/playwright@*/node_modules; do
+    [ -d "$d/playwright" ] && out="$out:$d"
+  done
+  have npm && out="$out:$(npm root -g 2>/dev/null)"
+  printf '%s' "$out"
+}
+
+# Print the directory whose node_modules resolves Playwright, or return 1.
+playwright_dir() {
+  have node || return 1
+  oldifs=$IFS; IFS=:
+  for d in $1; do
+    [ -n "$d" ] || continue
+    if ( cd "$d" 2>/dev/null && node -e "require.resolve('playwright')" >/dev/null 2>&1 ); then IFS=$oldifs; echo "$d"; return 0; fi
+    if ( cd "$d" 2>/dev/null && node -e "require.resolve('@playwright/test')" >/dev/null 2>&1 ); then IFS=$oldifs; echo "$d"; return 0; fi
+  done
+  IFS=$oldifs
+  return 1
+}
+
+# Run a command with a timeout (seconds). Uses timeout(1) when present.
+run_limited() {
+  secs=$1; shift
+  if have timeout; then timeout "$secs" "$@"; return $?; fi
+  if have gtimeout; then gtimeout "$secs" "$@"; return $?; fi
+  # No timeout command (default macOS): poll the child and stop as soon as it exits.
+  "$@" & p=$!
+  ticks=$((secs * 5)); n=0
+  while kill -0 "$p" 2>/dev/null; do
+    if [ "$n" -ge "$ticks" ]; then kill "$p" 2>/dev/null; break; fi
+    sleep 0.2
+    n=$((n + 1))
+  done
+  wait "$p"; return $?
+}
+
+# Print the headless shell binary Playwright uses for headless launch, if installed.
+# Reads the revision from playwright-core's browsers.json, and looks in the cache
+# and in playwright-core/.local-browsers (PLAYWRIGHT_BROWSERS_PATH=0).
+headless_shell_path() {
+  rev=$( cd "$1" 2>/dev/null && NODE_PATH="$1:$1/node_modules" node -e "const fs=require('fs'),path=require('path');const req=(m,from)=>{try{return require.resolve(m,{paths:[from]})}catch(e){return null}};let pw=null;for(const m of ['playwright','@playwright/test','playwright-core']){pw=req(m+'/package.json',process.cwd());if(pw)break}if(!pw)process.exit(0);let d=path.dirname(pw);const core=req('playwright-core/package.json',d);if(core)d=path.dirname(core);try{const b=JSON.parse(fs.readFileSync(path.join(d,'browsers.json'),'utf8')).browsers.find(x=>x.name==='chromium-headless-shell');if(b)console.log(b.revision+' '+d)}catch(e){}" 2>/dev/null )
+  [ -n "$rev" ] || return 0
+  core=${rev#* }; rev=${rev%% *}
+  # With PLAYWRIGHT_BROWSERS_PATH=0, Playwright only uses .local-browsers.
+  if [ "${PLAYWRIGHT_BROWSERS_PATH:-}" = 0 ]; then bases="$core/.local-browsers"; else bases="$2 $core/.local-browsers"; fi
+  for base in $bases; do
+    for b in "$base/chromium_headless_shell-$rev"/chrome-headless-shell*/chrome-headless-shell*; do
+      [ -f "$b" ] && [ -x "$b" ] && { printf '%s' "$b"; return 0; }
+    done
+  done
+  return 0
+}
+
+# playwright_report PWDIR: print where Playwright's Chromium is and whether it launches.
+# Returns 0 when it launches, 1 otherwise.
+playwright_report() {
+  pwd_dir=$1
+  exe=$( cd "$pwd_dir" 2>/dev/null && node -e "let p;try{p=require(require.resolve('playwright',{paths:[process.cwd()]}))}catch(e){p=require(require.resolve('@playwright/test',{paths:[process.cwd()]}))}console.log(p.chromium.executablePath())" 2>/dev/null )
+  cache=${PLAYWRIGHT_BROWSERS_PATH:-}
+  if [ "$cache" = 0 ]; then
+    cache=$( cd "$pwd_dir" 2>/dev/null && NODE_PATH="$pwd_dir:$pwd_dir/node_modules" node -e "const path=require('path');const req=(m,from)=>{try{return require.resolve(m,{paths:[from]})}catch(e){return null}};let pw=null;for(const m of ['playwright','@playwright/test','playwright-core']){pw=req(m+'/package.json',process.cwd());if(pw)break}if(!pw)process.exit(0);let d=path.dirname(pw);const core=req('playwright-core/package.json',d);if(core)d=path.dirname(core);console.log(path.join(d,'.local-browsers'))" 2>/dev/null )
+  fi
+  if [ -z "$cache" ]; then
+    case "$(uname -s)" in Darwin) cache="$HOME/Library/Caches/ms-playwright" ;; *) cache="$HOME/.cache/ms-playwright" ;; esac
+  fi
+  echo "playwright: found in $pwd_dir"
+  echo "playwright browser cache: $cache"
+  # chromium.launch() is headless by default and runs the separate headless shell
+  # when it is installed (playwright install --only-shell skips full Chromium).
+  shell_exe=$(headless_shell_path "$pwd_dir" "$cache")
+  launch_exe=""
+  if [ -n "$shell_exe" ] && [ -x "$shell_exe" ]; then launch_exe=$shell_exe
+  elif [ -n "$exe" ] && [ -x "$exe" ]; then launch_exe=$exe
+  fi
+  if [ -z "$launch_exe" ]; then
+    echo "playwright chromium: missing${exe:+ (expected $exe)}"
+    for b in "$cache"/chromium*; do [ -e "$b" ] && echo "$b"; done | sed 's/^/  other browser builds in the cache: /'
+    echo "  fix: npx playwright install chromium"
+    return 1
+  fi
+  echo "playwright chromium: $launch_exe"
+  js=$(mktemp "${TMPDIR:-/tmp}/pwdoc.XXXXXX.cjs")
+  cat > "$js" <<'JS'
+let pw; try { pw = require('playwright'); } catch (e) { pw = require('@playwright/test'); }
+const { chromium } = pw;
+(async () => { const b = await chromium.launch({ timeout: 20000 }); await b.close(); })()
+  .catch(e => { console.error(e.message); process.exit(1); });
+JS
+  err=$( cd "$pwd_dir" && NODE_PATH="$pwd_dir:$pwd_dir/node_modules" run_limited 30 node "$js" 2>&1 >/dev/null ); rc=$?
+  rm -f "$js"
+  if [ $rc -eq 0 ]; then echo "playwright chromium launch: ok"; return 0; fi
+  echo "playwright chromium launch: FAILED"
+  # Short reason: the first line, plus the loader error if the browser could not start.
+  printf '%s\n' "$err" | grep -v '^[[:space:]]*$' | head -n 1 | sed 's/^/  /'
+  printf '%s\n' "$err" | grep -m1 'error while loading shared libraries\|missing dependencies' | sed 's/^[[:space:]]*\(\[pid=[0-9]*\]\[err\] \)\?/  /'
+  if have ldd && [ "$(uname -s)" = Linux ]; then
+    hsdir=$cache
+    miss=$( { ldd "$launch_exe" 2>/dev/null; [ -n "$exe" ] && [ -f "$exe" ] && ldd "$exe" 2>/dev/null; for b in "$hsdir"/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell; do [ -f "$b" ] && ldd "$b" 2>/dev/null; done; } | grep 'not found' | awk '{print $1}' | sort -u | tr '\n' ' ')
+    [ -n "$miss" ] && echo "  missing system libraries: $miss"
+  fi
+  case "$err" in
+    *"missing dependencies"*|*"shared librar"*|*"error while loading"*|*"not found"*)
+      echo "  fix: npx playwright install-deps chromium   (needs root; or: sudo npx playwright install-deps chromium)"
+      echo "  or:  npx playwright install --with-deps chromium" ;;
+  esac
   return 1
 }
 
@@ -335,13 +477,13 @@ cmd_web() {
   url=${ARGS[0]:-}; [ -n "$url" ] || die "web needs a URL (http://..., file://...)"
   out_file; vw=${VIEWPORT%x*}; vh=${VIEWPORT#*x}
   chrome=$(find_chrome || true)
-  pwpath="$(pwd)/node_modules"
-  [ -n "${CAPTURE_PLAYWRIGHT_DIR:-}" ] && pwpath="$CAPTURE_PLAYWRIGHT_DIR/node_modules:$pwpath"
-  have npm && pwpath="$pwpath:$(npm root -g 2>/dev/null)"
-  if have node && NODE_PATH="$pwpath" node -e "require('playwright')" >/dev/null 2>&1; then
+  pwpath=$(playwright_paths)
+  pwdir=$(playwright_dir "$pwpath" || true)
+  if [ -n "$pwdir" ]; then
     js=$(mktemp "${TMPDIR:-/tmp}/cap.XXXXXX.cjs")
     cat > "$js" <<'JS'
-const { chromium } = require('playwright');
+let pw; try { pw = require('playwright'); } catch (e) { pw = require('@playwright/test'); }
+const { chromium } = pw;
 const [url, out, vw, vh, scale, sel, waitFor, full, chromePath] = process.argv.slice(2);
 (async () => {
   let browser;
@@ -356,7 +498,7 @@ const [url, out, vw, vh, scale, sel, waitFor, full, chromePath] = process.argv.s
   await browser.close();
 })().catch(e => { console.error(e.message); process.exit(1); });
 JS
-    if NODE_PATH="$pwpath" node "$js" "$url" "$png" "$vw" "$vh" "$SCALE" "$SELECTOR" "$WAITFOR" "$FULLPAGE" "$chrome"; then
+    if NODE_PATH="$pwdir:$pwdir/node_modules" node "$js" "$url" "$png" "$vw" "$vh" "$SCALE" "$SELECTOR" "$WAITFOR" "$FULLPAGE" "$chrome"; then
       rm -f "$js"; finish "$png"; return
     fi
     rm -f "$js"; warn "Playwright failed; trying headless Chrome"
@@ -505,9 +647,12 @@ cmd_doctor() {
     have "$t" && printf ' %s' "$t"
   done
   c=$(find_chrome || true); [ -n "$c" ] && printf ' chrome(%s)' "$c"
-  pwp="$(pwd)/node_modules:${CAPTURE_PLAYWRIGHT_DIR:+$CAPTURE_PLAYWRIGHT_DIR/node_modules}"; have npm && pwp="$pwp:$(npm root -g 2>/dev/null)"
-  pw=0; if have node && NODE_PATH="$pwp" node -e "require('playwright')" >/dev/null 2>&1; then pw=1; printf ' playwright'; fi
-  echo; echo "missing, with install hints:"
+  pwp=$(playwright_paths)
+  pwdir=$(playwright_dir "$pwp" || true)
+  pw=0; [ -n "$pwdir" ] && { pw=1; printf ' playwright'; }
+  echo
+    if [ "$pw" = 1 ]; then playwright_report "$pwdir" || true; fi
+  echo "missing, with install hints:"
   have freeze || hint freeze; have rsvg-convert || hint rsvg; have aha || hint aha; [ -n "$c" ] || hint chrome
   have vhs || hint vhs; have_im || hint im
   [ "$pw" = 1 ] || hint playwright

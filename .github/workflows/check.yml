@@ -27,5 +27,18 @@ jobs:
         run: git ls-files -z '*.sh' | xargs -0 -r shellcheck -x -S warning
       - name: agent-verification script tests
         run: bash skills/agent-verification/scripts/tests/run.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright and Chromium for the concise-pr-description tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw"
+          cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+          echo "PW_TEST_MODULE=$RUNNER_TEMP/pw/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: concise-pr-description script tests
+        run: bash skills/concise-pr-description/scripts/tests/run.sh
       - name: Skill-bundled validators
         run: python3 skills/workflow-selector/scripts/validate.py

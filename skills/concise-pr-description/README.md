@@ -9,13 +9,13 @@ The style is modeled on ThePrimeagen's automated Omarchy PRs (for example [omaco
 ```
 concise-pr-description/
 ├── SKILL.md                      instructions (loaded when the skill triggers)
-├── scripts/collect-pr-context.sh gathers base, commits, diffstat, issue refs (POSIX sh; gh optional)
+├── scripts/collect-pr-context.sh gathers base, commits, diffstat, issue refs; fetches the base and flags stale, unpushed, or unrelated commits (POSIX sh; gh optional)
 ├── scripts/capture.sh            Before/After screenshots: term, tape (vhs), web, window, screen, mobile,
 │                                 annotate (red boxes/labels), auto, before-after (git worktree), doctor (bash)
 ├── scripts/capture.ps1           Windows window/screen/region capture (PowerShell 5.1 / 7)
 ├── scripts/attach-images.sh      prints the Screenshots / More cases tables; gh --attach or pr-assets branch
 ├── scripts/asset-key.sh          shared helper: per-branch folder key for screenshot assets (sourced by the others)
-├── scripts/check-pr-body.sh      lints a PR body: length, banned headings, checklists, emoji, evidence
+├── scripts/check-pr-body.sh      lints a PR body: length, banned headings, checklists, emoji, evidence (a required attribution footer at the end is exempt)
 ├── references/style-guide.md     annotated real examples and the anti-pattern
 ├── references/screenshots.md     capturing and hosting Before/After images
 ├── assets/pr-template.md         fill-in templates: bug fix, feature, refactor, docs
@@ -84,11 +84,15 @@ sh <skill-dir>/scripts/check-pr-body.sh pr-body.md      # exit 1 on any FAIL
 |---|---|
 | Terminal output | `freeze` + `rsvg-convert` (librsvg), or `aha` + Chrome/Chromium |
 | TUIs | `vhs` (+ `ttyd`, `ffmpeg`) |
-| Web | `npm i -D playwright` (it can use an installed Chrome) |
+| Web | `npm i -D playwright`, then `npx playwright install chromium`. If Chromium fails to start on Linux, `npx playwright install-deps chromium` adds the system libraries |
 | Linux windows | Wayland: `grim` (+ `slurp`); X11: `maim` + `xdotool` (or ImageMagick `import`, or `scrot`) |
 | CI without a display | `xvfb` (X11) or `sway`/`cage` with `WLR_BACKENDS=headless` |
 | Boxes and labels | ImageMagick |
 | Uploading images | gh 2.99 or later (`--attach`) |
+
+Doctor finds Playwright in workspace packages too, and launches its Chromium headless to check that it runs.
+
+Tests: `bash <skill-dir>/scripts/tests/run.sh` checks the footer exemption, the collect warnings, and the Playwright lookup.
 
 Tested so far: Linux (terminal, vhs, web, X11/Xvfb, headless sway); macOS, Windows, Hyprland and mobile paths are written from documentation and not yet run.
 

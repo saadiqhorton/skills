@@ -5,7 +5,7 @@ license: MIT
 compatibility: Pattern selection works with any coding agent. The JS templates target the Claude Code dynamic workflow runtime, usable as a plan anywhere; other harnesses run the same pattern with subagents or step by step (see references/harnesses.md).
 metadata:
   author: Saadiq Horton
-  version: "0.3.0"
+  version: "0.3.1"
 ---
 
 # Workflow Selector

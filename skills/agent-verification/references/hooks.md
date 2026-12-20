@@ -10,7 +10,7 @@ The logic lives in two harness-neutral scripts:
 
 `.agent-gate` is the single source of the gate command. Hooks, the pre-commit hook, and CI all read it.
 
-Thin adapters in `scripts/adapters/` read each harness's hook JSON on stdin and call those two scripts. `scripts/adapters/json-field.sh` reads JSON fields with `jq`, or `python3` if `jq` is missing. `scripts/adapters/json-emit.sh` writes the JSON replies.
+Thin adapters in `scripts/adapters/` call those two scripts. The shell adapters read each harness's hook JSON on stdin. OpenCode and Pi load JavaScript/TypeScript plugins, so `opencode-plugin.js` and `pi-extension.ts` run the two scripts themselves with `bash`. `scripts/adapters/json-field.sh` reads JSON fields with `jq`, or `python3` if `jq` is missing. `scripts/adapters/json-emit.sh` writes the JSON replies.
 
 **Fail closed.** Every protect adapter blocks when it cannot read the hook input, or when the input lacks the field it needs (`tool_input.file_path` for Claude Code and Gemini CLI, `tool_input.command` for Codex). Claude Code and Codex block with exit 2; Gemini CLI and Copilot deny with their JSON reply. One exception: Copilot documents `toolArgs` as unknown, so if the input parses but holds no path and no patch, `copilot-protect.sh` does not block, and the fallback applies. The adapters need `jq` or `python3`. If neither is installed, they cannot read the input, so they block: `copilot-protect.sh` (and the other protect adapters) then deny every edit, including edits to source files, until `jq` or `python3` is installed.
 
@@ -28,7 +28,9 @@ Turn on test protection only after the suite exists. Before that it interrupts e
 | Cursor | none shipped; use the fallback | `stop` via `cursor-stop.sh` | docs-only (the `cursor-agent` CLI on the box is a stub that exits 127, so the stop hook was not run; script tested with sample input) |
 | Gemini CLI | `BeforeTool` on `write_file\|replace` via `gemini-protect.sh` | `AfterAgent` via `stop-gate.sh gemini` | docs-only (adapters tested with sample input) |
 | GitHub Copilot | `preToolUse` via `copilot-protect.sh` | `agentStop` via `stop-gate.sh copilot` | docs-only (adapters tested with sample input) |
-| OpenCode | none shipped; use the fallback | none shipped; use the fallback | fallback only |
+| OpenCode V1 | `tool.execute.before` on `edit`, `write`, `apply_patch` via `opencode-plugin.js` | `session.idle` via `opencode-plugin.js` | live-tested (OpenCode 1.19.6: `edit` and `write` on a test blocked, source edit allowed, failing gate sent back once) |
+| OpenCode V2 | `ctx.tool.hook("execute.before")` on `edit`, `write`, `patch` via the same `opencode-plugin.js` | `session.execution.succeeded` (and `session.idle`) via the same file | live-tested (OpenCode 2.6.6: `edit` and `write` on a test blocked, source edit allowed, failing gate sent back once) |
+| Pi | `tool_call` on `edit` and `write` via `pi-extension.ts` | `agent_before_settle` via `pi-extension.ts` | live-tested (Pi 1.10.0: `edit` and `write` on a test blocked, source edit allowed, failing gate sent back once and the agent continued) |
 | Any other agent | git pre-commit | git pre-commit runs the gate | fallback only |
 <!-- harness:end -->
 
@@ -240,13 +242,48 @@ Docs: https://geminicli.com/docs/hooks/ and https://github.com/google-gemini/gem
 If this hook cannot be used, or a shell command changes a file behind it, the [universal fallback](#universal-fallback-works-in-every-harness) (git pre-commit, required CI checks, and `CODEOWNERS` review) still applies.
 <!-- harness:end -->
 
-## OpenCode
+<!-- harness:start -->
+## OpenCode (V1 and V2)
 
-Docs: https://opencode.ai/docs/plugins/ , https://opencode.ai/docs/build/plugins/server , and the V1 plugin docs at https://opencode.ai/v1/docs/plugins/
+Docs: V1 plugins https://opencode.ai/v1/docs/plugins/ , V2 plugins https://opencode.ai/docs/plugins/ , V2 server plugin API https://opencode.ai/docs/build/plugins/server , supporting both from one file https://opencode.ai/docs/build/plugins/migrate-v1/ , skills https://opencode.ai/docs/skills/
 
-OpenCode uses JavaScript/TypeScript plugins, not stdin hook scripts. Local plugins load from `.opencode/plugins/`.
-- Current server plugins register `await ctx.tool.hook("execute.before", (event) => { ... })`, where `event.tool` names the tool. V1 plugins return a `"tool.execute.before"` hook, and V1's example blocks an action by throwing an error.
-- The docs do not show the edit tool's input shape in the current plugin API, so this skill ships no OpenCode plugin. OpenCode is **fallback only**: use the pre-commit hook, CI, and review.
+OpenCode uses JavaScript/TypeScript plugins, not stdin hook scripts. Both versions load `.ts` and `.js` files from `.opencode/plugins/` (V1: [local files](https://opencode.ai/v1/docs/plugins/#from-local-files); V2: [Discover](https://opencode.ai/docs/plugins/)). `scripts/adapters/opencode-plugin.js` supports both from one default export: an object with `id`, `setup()` for V2, and `server()` for V1. V1 accepts this object form from 1.18.29 ([Support V1 and V2 from one package](https://opencode.ai/docs/build/plugins/migrate-v1/)).
+
+```bash
+mkdir -p .opencode/plugins
+cp <skill-dir>/scripts/adapters/opencode-plugin.js .opencode/plugins/agent-verification.js
+```
+
+The plugin finds the guard scripts in `tools/agent-verification/scripts/` (see [Install the scripts in a project](#install-the-scripts-in-a-project)), or in the folder named by `AGENT_VERIFICATION_SCRIPTS`.
+
+- **Edit guard.** V1 returns a `"tool.execute.before"` hook that receives `(input, output)`; `input.tool` names the tool and `output.args` holds its arguments. V2 registers `await ctx.tool.hook("execute.before", (event) => { ... })`; `event.tool` names the tool and `event.input` holds its arguments. Both versions block a call when the hook throws, as the docs' `.env` protection example shows ([V1](https://opencode.ai/v1/docs/plugins/#env-protection), [V2](https://opencode.ai/docs/build/plugins/migrate-v1/)).
+- **Input shapes.** The plugin docs do not list the edit tools' argument shapes. Live runs showed: OpenCode 1.19.6 `edit` and `write` pass `filePath`; OpenCode 2.6.6 `edit` and `write` pass `path`. The plugin reads either field. It also checks `apply_patch` (V1) and `patch` (V2) through the `patchText` argument, whose `*** Update File:` / `*** Move to:` headers `protect-tests.sh --patch` reads. A live V2 session had no `patch` tool, so that path is covered by sample-input tests only.
+- **Fail closed.** An `edit`, `write`, `apply_patch`, or `patch` call whose input has no path or patch text is blocked, and so is any such call when the guard scripts cannot be found or run.
+- **Gate.** V1's `event` hook receives `{ event }`, and `session.idle` means the session finished ([Send notifications](https://opencode.ai/v1/docs/plugins/#send-notifications)). V2 subscribes with `ctx.event.subscribe()` ([Migrate events](https://opencode.ai/docs/build/plugins/migrate-v1/)). In a live V2.6.6 run the plugin never received `session.idle`; it did receive `session.execution.succeeded` when the run finished, which the [V2 API reference](https://opencode.ai/docs/build/api/) lists. The plugin runs the gate on either event.
+- **Sending the failure back.** V1 uses `client.session.promptAsync`, and V2 uses `ctx.session.prompt({ sessionID, text })` ([Sessions](https://opencode.ai/docs/build/plugins/server)). The plugin docs do not describe `client.session.promptAsync`; it was confirmed by the live V1 run. The failure is sent back once; a second failure in a row is not sent again, so it cannot loop. After the gate passes, the next failure is sent again.
+- **`opencode run` exits at the first idle.** In a live V1 `opencode run`, the follow-up message was added to the session but not answered, because the command exits when the session first goes idle. With a running server (`opencode serve`, then `opencode run --attach`) the follow-up was answered. V2 answered it in `opencode run`.
+
+Shell commands can still change a file behind the plugin, so the [universal fallback](#universal-fallback-works-in-every-harness) (git pre-commit, required CI checks, and `CODEOWNERS` review) still applies.
+<!-- harness:end -->
+
+<!-- harness:start -->
+## Pi
+
+Docs: extensions https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md , skills https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md , packages https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md (the older `badlogic/pi-mono` URL redirects there).
+
+Pi loads TypeScript extensions from `.pi/extensions/` in a trusted project, or from `~/.pi/agent/extensions/` for every project ([Extension Locations](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md#extension-locations)). An extension default-exports a factory function that receives `ExtensionAPI` ([Writing an Extension](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md#writing-an-extension)).
+
+```bash
+mkdir -p .pi/extensions
+cp <skill-dir>/scripts/adapters/pi-extension.ts .pi/extensions/agent-verification.ts
+```
+
+- **Edit guard.** `tool_call` fires before a tool executes and can block it by returning `{ block: true, reason }` ([tool_call](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md#tool_call)). The built-in file tools are `edit` and `write`. The docs show the `edit` schema as `{ path, edits: [{ oldText, newText }] }` ([Argument preparation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md#custom-tools)); they do not show the `write` input. A live Pi 1.10.0 run showed `write` passing `{ path, content }`.
+- **Fail closed.** An `edit` or `write` call with no `path`, or one where the guard scripts cannot be found or run, is blocked.
+- **Gate.** `agent_before_settle` is the final point before Pi goes idle, and it can add a message and request one continuation with `{ entries, continue: true }` ([agent_start / agent_end / agent_before_settle / agent_settled](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md#agent_start--agent_end--agent_before_settle--agent_settled)). When the gate fails, or no gate is configured, the extension adds the output as a `custom_message` and continues once. A second failure in a row does not continue again. After the gate passes, the next failure continues again.
+
+Shell commands can still change a file behind the extension, so the [universal fallback](#universal-fallback-works-in-every-harness) (git pre-commit, required CI checks, and `CODEOWNERS` review) still applies.
+<!-- harness:end -->
 
 <!-- harness:start -->
 ## GitHub Copilot (CLI and cloud agent)

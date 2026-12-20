@@ -40,6 +40,7 @@ Or copy or symlink the whole `concise-pr-description/` folder (not just `SKILL.m
 | OpenCode | `~/.config/opencode/skills/` (also reads `~/.claude/skills`, `~/.agents/skills`) | `.opencode/skills/` (also `.claude/skills`, `.agents/skills`) | [docs](https://opencode.ai/docs/skills/), Nov 28 2026 |
 | Gemini CLI | `~/.gemini/skills/` or `~/.agents/skills/` | `.gemini/skills/` or `.agents/skills/` | [docs](https://geminicli.com/docs/cli/skills/), Nov 28 2026 |
 | GitHub Copilot | `~/.copilot/skills/` or `~/.agents/skills/` | `.github/skills/`, `.claude/skills/`, or `.agents/skills/` | [docs](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills), Dec 19 2026 |
+| Pi | `~/.pi/agent/skills/` or `~/.agents/skills/` | `.pi/skills/` or `.agents/skills/` | [docs](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md), Dec 20 2026 |
 | Others (Amp, Goose, Windsurf, Junie, etc.) | not checked | try `.agents/skills/` | unverified |
 
 Notes:
@@ -63,7 +64,7 @@ For a team repo, commit it to `.agents/skills/concise-pr-description/` and add a
 The skill triggers on requests like "open a PR", "write the PR description", or "this PR text is a wall of text". You can also call it explicitly by naming the skill in your request ("use concise-pr-description for this PR").
 
 <!-- harness:start -->
-Per harness: `/concise-pr-description` (Claude Code, Cursor), `$concise-pr-description` (Codex), `@concise-pr-description` (OpenCode). Gemini CLI and GitHub Copilot load a skill when the request matches it or names it.
+Per harness: `/concise-pr-description` (Claude Code, Cursor), `$concise-pr-description` (Codex), `@concise-pr-description` (OpenCode), `/skill:concise-pr-description` (Pi). Gemini CLI and GitHub Copilot load a skill when the request matches it or names it.
 <!-- harness:end -->
 
 Screenshots are required for genuinely visual changes (UI, windows, TUIs, layout). Terminal output, log lines, exit codes, API responses, and test output go in fenced code blocks in Before/After, not screenshots.

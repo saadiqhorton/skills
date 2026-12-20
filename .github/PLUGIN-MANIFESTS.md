@@ -11,12 +11,13 @@ Every skill in this repo can be installed through each harness's own plugin or e
 | `.agents/plugins/marketplace.json` | Codex | Repo marketplace that offers `saadiq-skills` from the repo root (`./`). |
 | `.github/plugin/marketplace.json` | GitHub Copilot | Marketplace that offers `saadiq-skills` from the repo root. Copilot loads the skills from `skills/`. |
 | `gemini-extension.json` | Gemini CLI | Extension `saadiq-skills`. Gemini CLI loads extension skills only from `skills/<name>/SKILL.md`. |
+| `skills/<name>/` (no manifest file) | Pi | `pi install git:github.com/saadiqhorton/skills` clones the repo as a Pi package. Without a `package.json` `pi` manifest, Pi loads skills from the conventional `skills/` folder ([Pi packages](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)). |
 
 Categories (`agentic-dev`, `software-development`) are groupings in the README and `CATEGORIES.md`, not folders.
 
 There is deliberately no root `plugin.json` (the portable Agent Plugins manifest). With one present, Codex 0.175.0 ignored `.codex-plugin/plugin.json` and loaded only `skills/` (tested while `skills/` held symlinks, which Codex drops when it installs a local plugin, [openai/codex#18863](https://github.com/openai/codex/issues/18863)). CI fails if a root `plugin.json` appears.
 
-OpenCode has no plugin format for skills. Its plugins are JavaScript/TypeScript modules. Skills are added with the `skills` array in `opencode.json`, which accepts `skills/` directly, so no manifest is needed.
+OpenCode (V1 and V2) has no plugin format for skills. Its plugins are JavaScript/TypeScript modules. Skills are added with the `skills` array in `opencode.json`, which accepts `skills/` directly, so no manifest is needed.
 
 ## Adding a skill
 

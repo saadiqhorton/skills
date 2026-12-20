@@ -365,6 +365,22 @@ rm -f -- --stdin0
 expect_exit "R5c: claude adapter still allows a source file" 0 \
   bash -c "printf '{\"tool_input\":{\"file_path\":\"src/index.ts\"}}' | '$A/claude-protect.sh'"
 
+echo "# OpenCode plugin and Pi extension adapters (sample input)"
+if command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=18)?0:1)'; then
+  PLUG_OUT=$(node "$SCRIPTS/tests/adapters-plugin.mjs" 2>&1); PLUG_RC=$?
+  printf '%s\n' "$PLUG_OUT" | grep -v '^plugin adapters:'
+  p_pass=$(printf '%s\n' "$PLUG_OUT" | sed -n 's/^plugin adapters: \([0-9]*\) passed.*/\1/p')
+  p_fail=$(printf '%s\n' "$PLUG_OUT" | sed -n 's/.*passed, \([0-9]*\) failed$/\1/p')
+  pass=$((pass + ${p_pass:-0})); fail=$((fail + ${p_fail:-0}))
+  if [ "$PLUG_RC" -ne 0 ] && [ "${p_fail:-0}" -eq 0 ]; then bad "plugin adapter tests crashed" "$PLUG_OUT"; fi
+else
+  echo "skip - OpenCode/Pi adapter tests need Node.js 22.18+ (runs .ts directly)"
+fi
+for p in .pi/extensions/agent-verification.ts .pi/settings.json; do
+  expect_exit "protect: $p is protected" 2 "$P" "$p"
+done
+expect_exit "protect: .pi/notes.md is not protected" 0 "$P" .pi/notes.md
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -11,31 +11,31 @@
     {
       "name": "agent-verification",
       "source": "./skills/agent-verification",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "description": "Set up automated checks a coding agent can run itself, so it catches and fixes its own mistakes before asking for review — typecheck, lint, build, unit, integration, end-to-end, property-based tests, and TLA+ specs for concurrency."
     },
     {
       "name": "clone-multi-million-dollar-app",
       "source": "./skills/clone-multi-million-dollar-app",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "Rebuild a paid SaaS app as a free, self-hosted open-source app with an AI coding agent."
     },
     {
       "name": "workflow-selector",
       "source": "./skills/workflow-selector",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "description": "Pick the right multi-agent workflow pattern for a task and get a ready-to-run prompt."
     },
     {
       "name": "concise-pr-description",
       "source": "./skills/concise-pr-description",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "description": "Write short pull request descriptions in a before/after shape, with screenshots and repro steps."
     },
     {
       "name": "make-it-better",
       "source": "./skills/make-it-better",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Make one focused, high-impact improvement to frontend UI or backend code quality."
     },
     {

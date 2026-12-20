@@ -2,10 +2,10 @@
 name: clone-multi-million-dollar-app
 description: "Clone a $1M+ paid app into a free open-source self-hosted one with AI agents."
 license: MIT
-compatibility: Any coding agent (Codex, Claude Code, Cursor, OpenCode, Gemini) on Linux, macOS, or Windows.
+compatibility: Any coding agent (Codex, Claude Code, Cursor, OpenCode, Pi, Gemini) on Linux, macOS, or Windows.
 metadata:
   author: Saadiq Horton (saadiqhorton), Hermes Agent
-  version: "1.0.2"
+  version: "1.0.3"
   tags: "strategy, open-source, saas, ai-agents, product"
 ---
 
@@ -16,7 +16,7 @@ open-source (MIT) alternative using an AI coding agent. This is the playbook
 Nate Herk used to clone **Calendly** (~$3B valuation) into **SnagTime** — a free
 scheduling app he can run locally — in ~5 days of active agent work. The method
 is **agent-agnostic**: it works with any capable coding agent (Codex, Claude
-Code, Cursor, OpenCode, Gemini). It does not matter which one; the structure and
+Code, Cursor, OpenCode, Pi, Gemini). It does not matter which one; the structure and
 the judgment are yours either way.
 
 ## When to use

@@ -17,7 +17,7 @@ npx skills add saadiqhorton/skills@clone-multi-million-dollar-app -g
 
 ## What this skill does
 
-Works with any coding agent (Codex, Claude Code, Cursor, OpenCode, Gemini). It
+Works with any coding agent (Codex, Claude Code, Cursor, OpenCode, Pi, Gemini). It
 gives you a repeatable five-part loop:
 
 1. **Seed a four-phase `/goal` prompt** — research → planning → building →

@@ -5,6 +5,10 @@ All notable changes to this repo are documented here. The format is based on [Ke
 ## [Unreleased]
 
 ### Added
+- **`agent-verification` OpenCode and Pi adapters** (`scripts/adapters/opencode-plugin.js`, `scripts/adapters/pi-extension.ts`)
+  - OpenCode: one plugin file for V1 (1.18.29+) and V2, using the documented object export with `server()` and `setup()`. Blocks `edit`, `write`, `apply_patch`/`patch` on protected paths before the tool runs, and sends a failing gate back once when the session finishes
+  - Pi: an extension that blocks `edit` and `write` on protected paths in `tool_call`, and continues once with the failure at `agent_before_settle` when the gate fails
+  - `scripts/tests/adapters-plugin.mjs` adds sample-input tests for both, run by `scripts/tests/run.sh`
 - **Plugin manifests** for installing the skills through each harness's own plugin system
   - Claude Code and Cursor: `.claude-plugin/marketplace.json` and `.cursor-plugin/marketplace.json`, one plugin per skill, versions matching each `metadata.version`
   - Codex: `.codex-plugin/plugin.json` (one `saadiq-skills` plugin whose `skills` is `./skills/`) and the repo marketplace `.agents/plugins/marketplace.json`
@@ -44,6 +48,15 @@ All notable changes to this repo are documented here. The format is based on [Ke
   - Verified against authoritative sources (Real Python, OWASP, Python docs) on 2026-02-03
 
 ### Changed
+- **`agent-verification` v1.1.0** — OpenCode and Pi now have their own adapters instead of the fallback only
+  - `references/hooks.md`: OpenCode (V1 and V2) and Pi sections with doc links, wiring, and live-test status; status table rows for both
+  - The guard also protects `.pi/extensions/` and `.pi/settings.json`
+  - `SKILL.md` compatibility line lists OpenCode V1 and V2 and Pi
+- **Pi listed alongside the other harnesses**
+  - README: Pi install (`pi install git:github.com/saadiqhorton/skills`); `.github/PLUGIN-MANIFESTS.md`: Pi row
+  - `workflow-selector` v0.3.1: Pi row in `references/harnesses.md`
+  - `concise-pr-description` v1.2.3 and `make-it-better` v1.0.2: Pi rows in the install and invocation tables
+  - `clone-multi-million-dollar-app` v1.0.3: Pi added to the list of supported agents
 - **Repo layout**: every skill moved from its category folder (the agentic-dev or software-development category) to a real folder at `skills/<name>/`, the layout most skill collections use
   - The `skills/<name>` symlinks are gone, so a Windows checkout without symlink support no longer breaks Gemini CLI or Copilot installs
   - Categories stay as groupings: README section headings and `CATEGORIES.md` rows, not folders

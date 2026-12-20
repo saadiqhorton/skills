@@ -12,6 +12,7 @@ Checked against each harness's official docs on Dec 19, 2026.
 | Cursor | Subagents, each with its own context window, including in parallel. Built-in ones include `explore` and a verifier-style reviewer. | Markdown files in `.cursor/agents/`; the `model` field picks the model | [subagents](https://cursor.com/docs/agent/subagents) |
 | Gemini CLI | Subagents appear to the main agent as tools. Delegate automatically or force one with `@name`. | Markdown files in `.gemini/agents/` or `~/.gemini/agents/`, with a `model` field | [subagents](https://geminicli.com/docs/core/subagents/) |
 | OpenCode | Agents with `mode: subagent` run in their own child sessions; ask the primary agent to use one. | Markdown files in `.opencode/agents/`, with a `model` field | [agents](https://opencode.ai/docs/agents/) |
+| Pi | No built-in subagents; Pi leaves them to extensions. Use a subagent extension if one is installed, otherwise the fallback below. | Extensions | [Pi](https://github.com/earendil-works/pi) |
 | GitHub Copilot | Custom agents tailor Copilot for a task. Parallel subagent support differs by surface, so check the docs for the surface in use. | `*.agent.md` profiles in `.github/agents/` | [custom agents](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/create-custom-agents) |
 <!-- harness:end -->
 

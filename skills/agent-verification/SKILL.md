@@ -2,10 +2,10 @@
 name: agent-verification
 description: Set up automated checks a coding agent can run itself, so it catches and fixes its own mistakes before asking for review — typecheck, lint, build, unit, integration, end-to-end, property-based tests, and TLA+ specs for concurrency. Use when setting up a repo for agent-driven work, when an agent stops as soon as code "looks correct", when you cannot review every diff, when the agent wrote both the code and its tests, when tests pass but the bug still ships, when adding end-to-end or Playwright tests, when tests are flaky, when you want to stop the agent editing tests, or when setting up test-protection hooks. Not for writing a single unit test for one change — use a TDD skill.
 license: MIT
-compatibility: Any coding agent (Claude Code, Codex, Cursor, OpenCode, Gemini CLI, GitHub Copilot); OpenCode is fallback only (git pre-commit, CI, CODEOWNERS). Node.js for the fast-check and Playwright examples. Per-harness hook wiring and a git/CI fallback in references/hooks.md.
+compatibility: Any coding agent (Claude Code, Codex, Cursor, OpenCode V1 and V2, Pi, Gemini CLI, GitHub Copilot), with a git/CI fallback for any other agent. Node.js for the fast-check and Playwright examples. Per-harness hook wiring and a git/CI fallback in references/hooks.md.
 metadata:
   author: Saadiq Horton
-  version: "1.0.1"
+  version: "1.1.0"
   tags: "testing, verification, agents, tdd, e2e, property-based-testing, tla-plus"
 ---
 
@@ -93,7 +93,7 @@ Instructions in `AGENTS.md` can be skipped; enforce the protections mechanically
 
 - Turn on test protection only after the suite exists; before that it interrupts every new test.
 - Where the harness can run a hook before a file edit, block or flag edits to the test and e2e paths. A hook sees only that harness's editing tools, and a shell command can still change a file.
-- Protect the gate itself, not only the tests. By default the guard also covers `.agent-gate`, the copied `agent-verification/scripts/` folder, every harness hook config (`.claude/settings*.json`, `.codex/hooks.json`, `.codex/config.toml`, `.gemini/settings.json`, `.github/hooks/`, `.cursor/hooks.json`, `.opencode/plugins/`), and `CODEOWNERS`. If `.agent-gate` names a script in the repo, that script is protected too. The guard also protects the file that defines the gate command: `package.json` when `.agent-gate` runs `npm`, `pnpm`, `yarn`, or `bun`; `Makefile` when it runs `make`; and the equivalent for `just`, `task`, `cargo`, and similar. Add test runner configs (`playwright.config.ts`, `vitest.config.ts`, ...) and any other gate script to `.agent-protect`, one regex per line.
+- Protect the gate itself, not only the tests. By default the guard also covers `.agent-gate`, the copied `agent-verification/scripts/` folder, every harness hook config (`.claude/settings*.json`, `.codex/hooks.json`, `.codex/config.toml`, `.gemini/settings.json`, `.github/hooks/`, `.cursor/hooks.json`, `.opencode/plugins/`, `.pi/extensions/`, `.pi/settings.json`), and `CODEOWNERS`. If `.agent-gate` names a script in the repo, that script is protected too. The guard also protects the file that defines the gate command: `package.json` when `.agent-gate` runs `npm`, `pnpm`, `yarn`, or `bun`; `Makefile` when it runs `make`; and the equivalent for `just`, `task`, `cargo`, and similar. Add test runner configs (`playwright.config.ts`, `vitest.config.ts`, ...) and any other gate script to `.agent-protect`, one regex per line.
 - Always add the harness-neutral fallback: a git pre-commit hook that rejects unapproved changes to protected paths and runs the gate, the gate command as a required CI check, and required review (CODEOWNERS) on pull requests that touch protected paths.
 - The pre-commit hook only slows the agent down: the agent can set `ALLOW_PROTECTED_TEST_EDITS=1` or commit with `--no-verify`. The real enforcement is the required CI check plus `CODEOWNERS`.
 - Run the fast checks at the end of every turn where the harness supports it, and the full e2e suite in CI.

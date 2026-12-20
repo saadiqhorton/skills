@@ -108,6 +108,7 @@ PATTERNS=(
   '(^|/)\.github/hooks/'
   '(^|/)\.cursor/hooks\.json$'
   '(^|/)\.opencode/plugins?/'
+  '(^|/)\.pi/(extensions/|settings\.json$)'
   # review enforcement
   '(^|/)CODEOWNERS$'
 )

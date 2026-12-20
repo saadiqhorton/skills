@@ -155,6 +155,32 @@ else
     has "failed launch lists missing system libraries" "$out" "missing system libraries:"
     has "failed launch gives the install-deps hint" "$out" "npx playwright install-deps chromium"
   fi
+  # --only-shell install: only chromium_headless_shell is present.
+  if [ -d "$HOME/.cache/ms-playwright" ] || [ -n "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then
+    src_cache=${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}
+    mkdir -p "$TMP/shell-cache"
+    for d in "$src_cache"/chromium_headless_shell-* "$src_cache"/ffmpeg-*; do [ -d "$d" ] && cp -R "$d" "$TMP/shell-cache/"; done
+    if ls "$TMP/shell-cache"/chromium_headless_shell-* >/dev/null 2>&1; then
+      out=$(cd "$W" && PLAYWRIGHT_BROWSERS_PATH="$TMP/shell-cache" bash "$S/capture.sh" doctor 2>&1)
+      hasnt "--only-shell install is not reported missing" "$out" "playwright chromium: missing"
+      has "--only-shell install reports the headless shell" "$out" "playwright chromium: $TMP/shell-cache/chromium_headless_shell-"
+    else
+      skip "no headless shell in the browser cache; --only-shell check skipped"
+    fi
+  fi
+  # Without timeout(1) or gtimeout (default macOS), doctor must not wait for the full limit.
+  NB="$TMP/nobin"; mkdir -p "$NB"
+  for c in bash sh env node git dirname basename sed grep awk cat ls tr head cut mkdir rm mktemp uname id readlink pwd sort uniq wc find cp mv ln touch chmod sleep kill expr printf true false npm npx ldd stat date tail od locale which; do
+    pp=$(command -v "$c" 2>/dev/null) && case "$pp" in /*) ln -sf "$pp" "$NB/$c" ;; esac
+  done
+  t0=$(date +%s)
+  out=$(cd "$W" && PATH="$NB" bash "$S/capture.sh" doctor 2>&1)
+  t1=$(date +%s)
+  if printf '%s\n' "$out" | grep -q 'playwright chromium launch: ok'; then
+    [ $((t1 - t0)) -lt 15 ] && ok "doctor without timeout(1) returns promptly ($((t1 - t0))s)" || bad "doctor without timeout(1) returns promptly ($((t1 - t0))s)" "$out"
+  else
+    skip "Chromium does not launch here; no-timeout timing check skipped"
+  fi
   out=$(cd "$W" && PLAYWRIGHT_BROWSERS_PATH="$TMP/empty-cache" bash "$S/capture.sh" doctor 2>&1)
   has "doctor reports a missing Playwright browser" "$out" "playwright chromium: missing"
   has "missing browser gives the install hint" "$out" "npx playwright install chromium"

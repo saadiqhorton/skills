@@ -23,6 +23,8 @@ A categorized collection of agentic dev, DevOps, and personal productivity skill
 
 ## Install
 
+**Moved:** every skill now lives at `skills/<name>/`. If an OpenCode `skills` config path or a `gemini skills install --path <category>` command named the old agentic-dev or software-development category folder, point it at `skills/` instead.
+
 Uses the open [skills](https://github.com/vercel-labs/skills) CLI — no repo clone required:
 
 ```bash

@@ -309,6 +309,17 @@ PY
     skip "tesseract not installed; header delivery check skipped"
   fi
   hasnt "--header value is not printed" "$out" "s3cret-value-42"
+  out=$(cd "$W2" && CAPTURE_PLAYWRIGHT_DIR="$W2" bash "$S/capture.sh" before-after --base HEAD --header 'x-test-bypass: s3cret-value-42' -- web "http://127.0.0.1:$port/" 2>&1)
+  if command -v tesseract >/dev/null 2>&1; then
+    for side in before after; do
+      f=$(ls "$W2"/.pr-assets/*/"$side"-*.png 2>/dev/null | tail -n 1)
+      txt=$([ -n "$f" ] && tesseract "$f" - 2>/dev/null | tr -d ' \n')
+      case "$txt" in *header-ok*) ok "before-after passes --header to the $side capture" ;; *) bad "before-after passes --header to the $side capture" "$txt" ;; esac
+    done
+  else
+    skip "tesseract not installed; before-after header check skipped"
+  fi
+  hasnt "before-after does not print the --header value" "$out" "s3cret-value-42"
   out=$(cd "$W2" && bash "$S/capture.sh" web "http://127.0.0.1:$port/" --header 'bad-header' --name badh 2>&1); rc=$?
   [ $rc -ne 0 ] && ok "--header without a colon is rejected" || bad "--header without a colon is rejected" "$out"
   kill "$srv" 2>/dev/null; wait "$srv" 2>/dev/null

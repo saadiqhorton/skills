@@ -164,6 +164,14 @@ run_limited() {
   wait "$p"; return $?
 }
 
+# shell_in_base DIR REV: print the headless shell binary under DIR for REV, if present.
+shell_in_base() {
+  for b in "$1/chromium_headless_shell-$2"/chrome-headless-shell*/chrome-headless-shell*; do
+    if [ -f "$b" ] && [ -x "$b" ]; then printf '%s' "$b"; return 0; fi
+  done
+  return 1
+}
+
 # Print the headless shell binary Playwright uses for headless launch, if installed.
 # Reads the revision from playwright-core's browsers.json, and looks in the cache
 # and in playwright-core/.local-browsers (PLAYWRIGHT_BROWSERS_PATH=0).
@@ -172,12 +180,9 @@ headless_shell_path() {
   [ -n "$rev" ] || return 0
   core=${rev#* }; rev=${rev%% *}
   # With PLAYWRIGHT_BROWSERS_PATH=0, Playwright only uses .local-browsers.
-  if [ "${PLAYWRIGHT_BROWSERS_PATH:-}" = 0 ]; then bases="$core/.local-browsers"; else bases="$2 $core/.local-browsers"; fi
-  for base in $bases; do
-    for b in "$base/chromium_headless_shell-$rev"/chrome-headless-shell*/chrome-headless-shell*; do
-      [ -f "$b" ] && [ -x "$b" ] && { printf '%s' "$b"; return 0; }
-    done
-  done
+  # Check each candidate folder separately so a path with spaces stays whole.
+  if [ "${PLAYWRIGHT_BROWSERS_PATH:-}" != 0 ] && shell_in_base "$2" "$rev"; then return 0; fi
+  shell_in_base "$core/.local-browsers" "$rev" || true
   return 0
 }
 

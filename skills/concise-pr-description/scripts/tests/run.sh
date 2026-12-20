@@ -207,6 +207,11 @@ else
       out=$(cd "$W" && PLAYWRIGHT_BROWSERS_PATH="$TMP/shell-cache" bash "$S/capture.sh" doctor 2>&1)
       hasnt "--only-shell install is not reported missing" "$out" "playwright chromium: missing"
       has "--only-shell install reports the headless shell" "$out" "playwright chromium: $TMP/shell-cache/chromium_headless_shell-"
+      # Same cache under a path with a space.
+      mkdir -p "$TMP/shell cache" && cp -R "$TMP/shell-cache/." "$TMP/shell cache/"
+      out=$(cd "$W" && PLAYWRIGHT_BROWSERS_PATH="$TMP/shell cache" bash "$S/capture.sh" doctor 2>&1)
+      hasnt "--only-shell install in a path with a space is not reported missing" "$out" "playwright chromium: missing"
+      has "--only-shell install in a path with a space reports the headless shell" "$out" "playwright chromium: $TMP/shell cache/chromium_headless_shell-"
     else
       skip "no headless shell in the browser cache; --only-shell check skipped"
     fi

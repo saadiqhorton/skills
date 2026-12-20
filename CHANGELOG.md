@@ -103,6 +103,7 @@ All notable changes to this repo are documented here. The format is based on [Ke
 - **`install.sh`** — replaced by `npx skills`
 
 ### Fixed
+- **`concise-pr-description` v1.3.1** — `capture.sh doctor` finds the headless shell when `PLAYWRIGHT_BROWSERS_PATH` contains a space and only the headless shell is installed (`headless_shell_path` split the path on the space); adds a regression test
 - **`production-python-code` v1.0.1** — 35 links in `references/` pointed at `examples/...`; they now point one level up (`../examples/...`), where the examples live; adds `LICENSE` and `license: MIT`
 - **`concise-pr-description` v1.2.1** — README lists `scripts/asset-key.sh` and no longer refers to a test report that isn't in the repo
 - **`workflow-selector` v0.2.1** — adds `LICENSE` and `license: MIT` (README already said MIT)

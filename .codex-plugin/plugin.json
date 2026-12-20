@@ -9,8 +9,5 @@
   "homepage": "https://github.com/saadiqhorton/skills",
   "repository": "https://github.com/saadiqhorton/skills",
   "license": "MIT",
-  "skills": [
-    "./agentic-dev/",
-    "./software-development/"
-  ]
+  "skills": "./skills/"
 }

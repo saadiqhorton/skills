@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
 """Register every skill on disk in the plugin manifests. Run from the repo root.
 
-  python3 .github/scripts/sync_plugins.py          # add missing entries/symlinks, fix versions
+  python3 .github/scripts/sync_plugins.py          # add missing entries, fix sources and versions
   python3 .github/scripts/sync_plugins.py --check  # only report; exit 1 if anything is out of sync
 
-Adds one entry per skill to .claude-plugin/marketplace.json and .cursor-plugin/marketplace.json,
-one symlink skills/<name> -> ../<category>/<name>, and any new category dir to
-.codex-plugin/plugin.json "skills". Existing descriptions are kept; a new entry gets the first
-sentence of the skill's description. Entries and symlinks for skills that no longer exist are removed.
+Adds one entry per skill at skills/<name>/ to .claude-plugin/marketplace.json and
+.cursor-plugin/marketplace.json, with source ./skills/<name>, and sets .codex-plugin/plugin.json
+"skills" to ./skills/. Existing descriptions are kept; a new entry gets the first sentence of the
+skill's description. Entries for skills that no longer exist are removed.
 """
 import json
-import os
 import re
 import sys
 from pathlib import Path
 
 PER_SKILL = [Path(".claude-plugin/marketplace.json"), Path(".cursor-plugin/marketplace.json")]
 CODEX_PLUGIN = Path(".codex-plugin/plugin.json")
-INDEX = Path("skills")
+SKILLS_DIR = Path("skills")
 
 
 def frontmatter(p):
@@ -46,9 +45,7 @@ def first_sentence(text):
 
 def discover():
     skills = {}
-    for p in sorted(Path(".").glob("*/*/SKILL.md")):
-        if p.parts[0].startswith(".") or p.parts[0] == INDEX.name:
-            continue
+    for p in sorted(SKILLS_DIR.glob("*/SKILL.md")):
         fm = frontmatter(p)
         ver = ""
         meta = re.search(r"^metadata:\s*\n((?:[ \t]+.*\n?)+)", fm + "\n", re.M)
@@ -75,7 +72,10 @@ def main():
         data = json.loads(path.read_text())
         old = {e.get("name"): e for e in data.get("plugins", []) if isinstance(e, dict)}
         new = []
-        for name, s in skills.items():
+        # Keep the existing order of listed skills; append new skills after them.
+        order = [n for n in old if n in skills] + [n for n in skills if n not in old]
+        for name in order:
+            s = skills[name]
             e = dict(old.get(name) or {})
             want = {"name": name, "source": "./" + s["dir"], "version": s["version"]}
             if not e:
@@ -95,31 +95,11 @@ def main():
                 dump(path, data)
 
     codex = json.loads(CODEX_PLUGIN.read_text())
-    declared = codex.get("skills", [])
-    declared = [declared] if isinstance(declared, str) else list(declared)
-    have = {d.removeprefix("./").rstrip("/") for d in declared}
-    for cat in sorted({s["dir"].split("/")[0] for s in skills.values()} - have):
-        declared.append(f"./{cat}/")
-        changes.append(f"{CODEX_PLUGIN}: add ./{cat}/")
-    if not check and declared != codex.get("skills"):
-        codex["skills"] = declared
-        dump(CODEX_PLUGIN, codex)
-
-    INDEX.mkdir(exist_ok=True)
-    for name, s in skills.items():
-        link = INDEX / name
-        target = "../" + s["dir"]
-        if not link.is_symlink() or os.readlink(link) != target:
-            changes.append(f"{link}: symlink -> {target}")
-            if not check:
-                if link.is_symlink() or link.exists():
-                    link.unlink()
-                link.symlink_to(target)
-    for link in sorted(INDEX.iterdir()):
-        if link.name not in skills:
-            changes.append(f"{link}: remove")
-            if not check and link.is_symlink():
-                link.unlink()
+    if codex.get("skills") != "./skills/":
+        changes.append(f"{CODEX_PLUGIN}: skills {codex.get('skills')!r} -> './skills/'")
+        if not check:
+            codex["skills"] = "./skills/"
+            dump(CODEX_PLUGIN, codex)
 
     for c in changes:
         print(("out of sync: " if check else "fixed: ") + c)

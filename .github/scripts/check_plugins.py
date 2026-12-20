@@ -1,24 +1,23 @@
 #!/usr/bin/env python3
 """Check the plugin/marketplace manifests that let each harness install this repo.
 
-Layout (see PLUGIN-MANIFESTS.md):
-  .claude-plugin/marketplace.json   Claude Code: one entry per skill, source = the skill folder
+Layout (see .github/PLUGIN-MANIFESTS.md):
+  skills/<name>/                    every skill, as a real folder
+  .claude-plugin/marketplace.json   Claude Code: one entry per skill, source = ./skills/<name>
   .cursor-plugin/marketplace.json   Cursor: same shape, one entry per skill
-  .codex-plugin/plugin.json         Codex: one plugin for the repo, "skills" lists the category dirs
+  .codex-plugin/plugin.json         Codex: one plugin for the repo, "skills" = ./skills/
   .agents/plugins/marketplace.json  Codex repo marketplace, points at the repo root plugin
   .github/plugin/marketplace.json   GitHub Copilot marketplace, points at the repo root plugin
   gemini-extension.json             Gemini CLI extension; it loads skills from skills/<name>/
-  skills/<name>                     symlink to <category>/<name>, read by Gemini CLI (and Copilot)
 
-Checks: every manifest parses; every skill on disk is listed (per-skill entries, category
-dirs, or symlinks); every listed path exists; per-skill entry versions match SKILL.md
-metadata.version; symlinks point at the right folder. When `claude` is on PATH, its
-official `claude plugin validate` runs too.
+Checks: every manifest parses; every skill on disk is listed in the per-skill marketplaces;
+per-skill entries point at ./skills/<name>; Codex's "skills" points at ./skills/; every listed
+path exists; per-skill entry versions match SKILL.md metadata.version; skills/ holds no
+symlinks. When `claude` is on PATH, its official `claude plugin validate` runs too.
 
 Imported by check_repo.py.
 """
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -29,13 +28,14 @@ CODEX_PLUGIN = Path(".codex-plugin/plugin.json")
 CODEX_MKT = Path(".agents/plugins/marketplace.json")
 COPILOT_MKT = Path(".github/plugin/marketplace.json")
 GEMINI_EXT = Path("gemini-extension.json")
-SKILLS_INDEX = Path("skills")
+SKILLS_DIR = Path("skills")
 BUNDLE = "saadiq-skills"
+DOCS = ".github/PLUGIN-MANIFESTS.md"
 
 
 def load(path, err):
     if not path.exists():
-        err(f"{path}: missing. See PLUGIN-MANIFESTS.md for the plugin manifest layout.")
+        err(f"{path}: missing. See {DOCS} for the plugin manifest layout.")
         return None
     try:
         return json.loads(path.read_text())
@@ -75,15 +75,18 @@ def check_per_skill(path, data, skills, versions, err):
         if name not in skills:
             err(f"{path}: entry `{e['name']}` points at {src}, which is not a skill folder. Remove it.")
             continue
+        if src != f"skills/{name}":
+            err(f"{path}: entry `{name}` points at {src}; skills live at skills/{name}. "
+                f"Set \"source\": \"./skills/{name}\".")
         listed[name] = e
         want = versions.get(name)
         if want and e.get("version") != want:
             err(f"{path}: entry `{name}` has version {e.get('version')!r} but SKILL.md metadata.version "
                 f"is {want}. Make them match.")
     for name in sorted(set(skills) - set(listed)):
-        d = skills[name].as_posix()
         err(f"{path}: skill `{name}` is not listed. Add "
-            f'{{"name": "{name}", "source": "./{d}", "version": "{versions.get(name, "0.0.0")}"}} to `plugins`.')
+            f'{{"name": "{name}", "source": "./skills/{name}", "version": "{versions.get(name, "0.0.0")}"}} '
+            f"to `plugins`, or run `python3 .github/scripts/sync_plugins.py`.")
 
 
 def check_bundle_marketplace(path, data, source_of, err):
@@ -106,59 +109,46 @@ def check_bundle_marketplace(path, data, source_of, err):
         err(f"{path}: `{BUNDLE}` source is {src!r}; it must be the repo root \"./\" so every skill ships.")
 
 
-def check_codex_plugin(data, skills, err):
+def check_codex_plugin(data, err):
     path = CODEX_PLUGIN
-    if not isinstance(data, dict):
-        return
-    if data.get("name") != BUNDLE:
-        err(f"{path}: `name` must be `{BUNDLE}` to match the marketplace entries.")
-    declared = data.get("skills", [])
-    declared = [declared] if isinstance(declared, str) else declared
-    if not isinstance(declared, list):
-        err(f"{path}: `skills` must be a path or a list of paths.")
-        return
-    cats = set()
-    for s in declared:
-        s = rel(str(s))
-        if not Path(s).is_dir():
-            err(f"{path}: `skills` lists {s}, which does not exist.")
-        cats.add(s)
-    for name, d in sorted(skills.items()):
-        cat = d.parent.name
-        if cat not in cats:
-            err(f"{path}: skill `{name}` is in {cat}/, which `skills` does not list. Add \"./{cat}/\".")
-    # A root plugin.json turns on the portable Agent Plugins format, which reads only skills/.
-    # Codex drops the symlinks there when it installs, so the skills would not load (tested, codex-cli 0.175.0).
+    if isinstance(data, dict):
+        if data.get("name") != BUNDLE:
+            err(f"{path}: `name` must be `{BUNDLE}` to match the marketplace entries.")
+        declared = data.get("skills", [])
+        declared = [declared] if isinstance(declared, str) else declared
+        if not isinstance(declared, list):
+            err(f"{path}: `skills` must be a path or a list of paths.")
+        else:
+            got = [rel(str(s)) for s in declared]
+            if got != ["skills"]:
+                err(f"{path}: `skills` is {declared!r}; set it to \"./skills/\", where every skill lives.")
+    if not SKILLS_DIR.is_dir():
+        err("skills/: missing. Every skill lives at skills/<name>/.")
+    # Codex prefers a root Agent Plugins manifest over .codex-plugin/plugin.json. Keep one
+    # manifest per harness so the Codex settings (name, version, interface) stay in charge.
     if Path("plugin.json").exists():
-        err("plugin.json: a root Agent Plugins manifest makes Codex ignore .codex-plugin/plugin.json and "
-            "load only skills/, whose symlinks Codex drops on install. Remove the root plugin.json.")
+        err("plugin.json: a root Agent Plugins manifest makes Codex ignore .codex-plugin/plugin.json "
+            "(tested, codex-cli 0.175.0). Remove the root plugin.json.")
 
 
-def check_gemini(data, skills, err):
+def check_gemini(data, err):
     if isinstance(data, dict):
         for key in ("name", "version"):
             if not data.get(key):
                 err(f"{GEMINI_EXT}: missing required field `{key}`.")
-    if not SKILLS_INDEX.is_dir():
-        err("skills/: missing. Gemini CLI loads extension skills only from skills/<name>/SKILL.md; "
-            "add a symlink skills/<name> -> ../<category>/<name> for each skill.")
+
+
+def check_no_symlinks(err):
+    """skills/ holds real folders only: symlinks break on Windows checkouts without symlink support."""
+    if SKILLS_DIR.is_symlink():
+        err("skills/: is a symlink. Make it a real folder of skills/<name>/ folders.")
         return
-    present = {p.name for p in SKILLS_INDEX.iterdir()}
-    for name, d in sorted(skills.items()):
-        link = SKILLS_INDEX / name
-        if name not in present:
-            err(f"skills/{name}: missing. Run `ln -s ../{d.as_posix()} skills/{name}`.")
-            continue
-        if not link.is_symlink():
-            err(f"skills/{name}: must be a symlink to ../{d.as_posix()}, not a copy (copies drift).")
-            continue
-        target = os.readlink(link)
-        if target.rstrip("/") != f"../{d.as_posix()}":
-            err(f"skills/{name}: points at {target}; it must point at ../{d.as_posix()}.")
-        elif not (link / "SKILL.md").is_file():
-            err(f"skills/{name}: broken symlink.")
-    for extra in sorted(present - set(skills)):
-        err(f"skills/{extra}: no skill named {extra} exists. Remove the symlink.")
+    if not SKILLS_DIR.is_dir():
+        return
+    for p in sorted(SKILLS_DIR.rglob("*")):
+        if p.is_symlink():
+            err(f"{p.as_posix()}: symlink. Skills and their files must be real files and folders, "
+                f"because symlinks break on Windows checkouts without symlink support.")
 
 
 def check_claude_cli(err):
@@ -182,13 +172,14 @@ def check_claude_cli(err):
 
 
 def check_plugins(skills, versions, err):
-    """skills: {name: Path(<category>/<name>)}; versions: {name: metadata.version}."""
+    """skills: {name: Path(skills/<name>)}; versions: {name: metadata.version}."""
     check_per_skill(CLAUDE_MKT, load(CLAUDE_MKT, err), skills, versions, err)
     check_per_skill(CURSOR_MKT, load(CURSOR_MKT, err), skills, versions, err)
-    check_codex_plugin(load(CODEX_PLUGIN, err), skills, err)
+    check_codex_plugin(load(CODEX_PLUGIN, err), err)
     check_bundle_marketplace(CODEX_MKT, load(CODEX_MKT, err),
                              lambda s: s.get("path", "") if isinstance(s, dict) else (s or ""), err)
     check_bundle_marketplace(COPILOT_MKT, load(COPILOT_MKT, err),
                              lambda s: s if isinstance(s, str) else (s or {}).get("path", ""), err)
-    check_gemini(load(GEMINI_EXT, err), skills, err)
+    check_gemini(load(GEMINI_EXT, err), err)
+    check_no_symlinks(err)
     check_claude_cli(err)

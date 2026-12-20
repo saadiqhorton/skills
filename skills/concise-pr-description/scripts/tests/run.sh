@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Regression tests for concise-pr-description scripts.
+# Usage: bash scripts/tests/run.sh
+# Needs git and a POSIX shell. Playwright checks run when Playwright is
+# installed somewhere on this machine (PW_TEST_MODULE can point at it);
+# otherwise they are skipped. Browser launch checks use whatever
+# Playwright finds, so a missing system library shows up as a failure report.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+S=$(dirname "$HERE")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/cpd-tests.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT
+pass=0; fail=0; skip=0
+ok()   { pass=$((pass + 1)); echo "ok - $1"; }
+bad()  { fail=$((fail + 1)); echo "not ok - $1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/    /'; }
+skip() { skip=$((skip + 1)); echo "skip - $1"; }
+has()  { printf '%s\n' "$2" | grep -q -- "$3" && ok "$1" || bad "$1" "$2"; }
+hasnt() { printf '%s\n' "$2" | grep -q -- "$3" && bad "$1" "$2" || ok "$1"; }
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@e GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@e
+
+echo "# check-pr-body.sh: attribution footer"
+body="$TMP/body.md"
+cat > "$body" <<'MD'
+Doctor now finds Playwright in pnpm workspaces and checks that Chromium launches.
+
+## Before / After
+
+| Before | After |
+|---|---|
+| `playwright` missing | `playwright: found in client/node_modules` |
+
+## Reproduce
+
+1. Run `capture.sh doctor` from the workspace root.
+MD
+printf '\n---\n\n\xf0\x9f\xa4\x96 Generated with [Some Agent](https://example.com/agent)\n' >> "$body"
+out=$(cd "$TMP" && sh "$S/check-pr-body.sh" body.md); rc=$?
+[ $rc -eq 0 ] && ok "robot attribution footer passes" || bad "robot attribution footer passes" "$out"
+hasnt "footer emoji is not reported" "$out" "emoji on line"
+has "footer words are not counted" "$out" "prose words: 20"
+
+cp "$body" "$TMP/coauth.md"
+printf '\nCo-authored-by: Some Bot \xf0\x9f\xa4\x96 <bot@example.com>\n' >> "$TMP/coauth.md"
+out=$(cd "$TMP" && sh "$S/check-pr-body.sh" coauth.md); rc=$?
+[ $rc -eq 0 ] && ok "Co-authored-by footer with emoji passes" || bad "Co-authored-by footer with emoji passes" "$out"
+
+python3 -c 'import sys;t=open(sys.argv[1],encoding="utf-8").read();open(sys.argv[2],"w",encoding="utf-8").write(t.replace("## Reproduce","## Reproduce \U0001F680",1))' "$body" "$TMP/mid.md"
+out=$(cd "$TMP" && sh "$S/check-pr-body.sh" mid.md); rc=$?
+[ $rc -ne 0 ] && ok "emoji in the body is still a FAIL" || bad "emoji in the body is still a FAIL" "$out"
+has "emoji in the body names its line" "$out" "emoji on line(s) 9"
+
+cp "$body" "$TMP/after.md"; printf '\nText after the footer.\n' >> "$TMP/after.md"
+out=$(cd "$TMP" && sh "$S/check-pr-body.sh" after.md); rc=$?
+[ $rc -ne 0 ] && ok "attribution line that is not at the end is a FAIL" || bad "attribution line that is not at the end is a FAIL" "$out"
+
+python3 -c 'import sys;t=open(sys.argv[1],encoding="utf-8").read();open(sys.argv[2],"w",encoding="utf-8").write(t.replace("Generated with [Some Agent](https://example.com/agent)","Made by RoboHelper",1))' "$body" "$TMP/custom.md"
+out=$(cd "$TMP" && sh "$S/check-pr-body.sh" custom.md); rc=$?
+[ $rc -ne 0 ] && ok "unknown footer is not exempt by default" || bad "unknown footer is not exempt by default" "$out"
+out=$(cd "$TMP" && CHECK_PR_BODY_FOOTER_ALLOWLIST='^Made by RoboHelper' sh "$S/check-pr-body.sh" custom.md); rc=$?
+[ $rc -eq 0 ] && ok "env allowlist exempts a custom footer" || bad "env allowlist exempts a custom footer" "$out"
+mkdir -p "$TMP/repo/.github"; printf '# comment\n^Made by RoboHelper\n' > "$TMP/repo/.github/pr-body-footer-allowlist"; cp "$TMP/custom.md" "$TMP/repo/"
+out=$(cd "$TMP/repo" && sh "$S/check-pr-body.sh" custom.md); rc=$?
+[ $rc -eq 0 ] && ok "allowlist file exempts a custom footer" || bad "allowlist file exempts a custom footer" "$out"
+
+echo "# collect-pr-context.sh: fetch, stale base, unpushed and unrelated commits"
+G="$TMP/git"; mkdir -p "$G"
+git init -q --bare "$G/origin.git"
+git clone -q "$G/origin.git" "$G/seed" 2>/dev/null
+(
+  cd "$G/seed" || exit 1
+  git checkout -q -b main
+  echo a > f; git add f; git commit -qm 'base: start'
+  git checkout -q -b feature
+  echo other > side; git add side; git commit -qm 'side work from old base'
+  git checkout -q main
+  echo b > f; git commit -qam 'base: second'
+  git push -q origin main feature
+)
+git clone -q "$G/origin.git" "$G/local" 2>/dev/null
+( cd "$G/seed" && echo c > f && git commit -qam 'base: third on remote' && git push -q origin main )
+(
+  cd "$G/local" || exit 1
+  git checkout -q -b fix-it origin/feature
+  git branch feature origin/feature
+  echo z > z; git add z; git commit -qm 'fix: unpushed change'
+)
+second=$(git -C "$G/seed" rev-parse --short 'main~1')
+third=$(git -C "$G/seed" rev-parse --short main)
+side=$(git -C "$G/seed" rev-parse --short feature)
+git -C "$G/local" update-ref refs/remotes/origin/main "$second"
+out=$(cd "$G/local" && sh "$S/collect-pr-context.sh" origin/main)
+has "fetches the base" "$out" "fetch: fetched origin/main"
+has "warns the local base was stale" "$out" "local origin/main was stale: $second before the fetch, $third after"
+has "warns the branch is behind the fresh base" "$out" "not up to date with origin/main ($third)"
+has "flags the unpushed commit" "$out" "\[unpushed\] fix: unpushed change"
+has "warns about unpushed commits" "$out" "not on origin/feature (unpushed)"
+has "flags a commit that is also on another local branch" "$out" "$side \[unrelated?; also on local branch feature\] side work"
+has "warns about unrelated commits" "$out" "look unrelated to this PR"
+[ "$(git -C "$G/local" rev-parse --short origin/main)" = "$third" ] && ok "fetch updated origin/main" || bad "fetch updated origin/main"
+
+git -C "$G/local" remote set-url origin "$G/missing.git"
+out=$(cd "$G/local" && sh "$S/collect-pr-context.sh" origin/main); rc=$?
+[ $rc -eq 0 ] && ok "failed fetch does not stop the script" || bad "failed fetch does not stop the script" "$out"
+has "warns when the fetch fails" "$out" "could not fetch origin/main"
+git -C "$G/local" remote set-url origin "$G/origin.git"
+
+(
+  cd "$G/local" || exit 1
+  git checkout -q -b old-work "$(git rev-list --max-parents=0 HEAD)"
+  echo o > o; git add o; git commit -qm 'old: unrelated from first base'
+  git checkout -q fix-it
+  git merge -q --no-edit old-work >/dev/null 2>&1
+)
+out=$(cd "$G/local" && sh "$S/collect-pr-context.sh" origin/main)
+has "flags a merged commit from another local branch" "$out" "\[unrelated?; also on local branch old-work\] old: unrelated"
+out=$(cd "$G/local" && COLLECT_NO_FETCH=1 sh "$S/collect-pr-context.sh" origin/main)
+has "COLLECT_NO_FETCH=1 skips the fetch" "$out" "fetch: skipped"
+
+echo "# capture.sh: Playwright lookup and launch check"
+pwmod=${PW_TEST_MODULE:-}
+if [ -z "$pwmod" ]; then
+  for c in "$PWD/node_modules/playwright" "$(npm root -g 2>/dev/null)/playwright" /workspace/cpd-gaps/pw-ws/node_modules/.pnpm/playwright@*/node_modules/playwright; do
+    [ -d "$c" ] && { pwmod=$c; break; }
+  done
+fi
+if [ -z "$pwmod" ] || ! command -v node >/dev/null 2>&1; then
+  skip "Playwright not installed; lookup and launch checks skipped"
+else
+  W="$TMP/ws"; mkdir -p "$W/client/node_modules" "$W/server"
+  git init -q "$W"
+  printf 'packages:\n  - client\n  - server\n' > "$W/pnpm-workspace.yaml"
+  echo '{"name":"root","private":true}' > "$W/package.json"
+  pwreal=$(cd "$pwmod" && pwd -P)
+  cp -rL "$pwreal" "$W/client/node_modules/playwright"
+  pwc=$(dirname "$pwreal")/playwright-core
+  # pnpm keeps the real package under .pnpm and links it; copy the dependency too when present.
+  [ -e "$pwc" ] && cp -rL "$pwc" "$W/client/node_modules/playwright-core"
+  out=$(cd "$W" && bash "$S/capture.sh" doctor 2>&1)
+  has "doctor finds Playwright in a workspace package" "$out" "playwright: found in $W/client/node_modules"
+  echo '{"name":"root","private":true,"workspaces":["client","server"]}' > "$W/package.json"; rm "$W/pnpm-workspace.yaml"
+  out=$(cd "$W" && bash "$S/capture.sh" doctor 2>&1)
+  has "doctor reads package.json workspaces" "$out" "playwright: found in $W/client/node_modules"
+  rm "$W/package.json"
+  out=$(cd "$W" && bash "$S/capture.sh" doctor 2>&1)
+  has "doctor finds a workspace package by bounded search" "$out" "playwright: found in $W/client/node_modules"
+  printf '<h1>t</h1>' > "$TMP/t.html"
+  out=$(cd "$W" && bash "$S/capture.sh" web "file://$TMP/t.html" --name t 2>&1)
+  hasnt "web capture uses the workspace Playwright (no fallback warning)" "$out" "Playwright failed"
+  out=$(cd "$W" && bash "$S/capture.sh" doctor 2>&1)
+  if printf '%s\n' "$out" | grep -q 'playwright chromium launch: ok'; then
+    ok "doctor reports a successful Chromium launch"
+  elif printf '%s\n' "$out" | grep -q 'playwright chromium: missing'; then
+    skip "Playwright Chromium is not installed; launch checks skipped"
+  else
+    has "failed launch lists missing system libraries" "$out" "missing system libraries:"
+    has "failed launch gives the install-deps hint" "$out" "npx playwright install-deps chromium"
+  fi
+  out=$(cd "$W" && PLAYWRIGHT_BROWSERS_PATH="$TMP/empty-cache" bash "$S/capture.sh" doctor 2>&1)
+  has "doctor reports a missing Playwright browser" "$out" "playwright chromium: missing"
+  has "missing browser gives the install hint" "$out" "npx playwright install chromium"
+fi
+
+echo
+echo "$pass passed, $fail failed, $skip skipped"
+[ "$fail" -eq 0 ]

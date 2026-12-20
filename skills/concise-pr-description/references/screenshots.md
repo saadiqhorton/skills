@@ -84,7 +84,7 @@ Renderer notes from testing:
 
 ## Web UI
 
-`capture.sh web URL` uses Playwright when it can be found: in `./node_modules`, in `$CAPTURE_PLAYWRIGHT_DIR/node_modules`, or in the global npm root. If Playwright's own browser isn't installed, it falls back to the installed Chrome.
+`capture.sh web URL` uses Playwright when it can be found: in `./node_modules`, in `$CAPTURE_PLAYWRIGHT_DIR/node_modules`, in the workspace root, in workspace packages listed in `pnpm-workspace.yaml` or the `workspaces` field of `package.json` (otherwise up to two folders deep), in pnpm's `node_modules/.pnpm`, or in the global npm root. `doctor` uses the same lookup. When Playwright is found, `doctor` also launches its Chromium headless with a timeout. If that fails, it prints the missing system libraries (`ldd`, lines marked "not found") and the fix from the [Playwright browser docs](https://playwright.dev/docs/browsers): `npx playwright install-deps chromium`, or `npx playwright install --with-deps chromium`. If Playwright's own browser isn't installed, it falls back to the installed Chrome.
 
 - `--viewport 1280x800` sets the viewport, and `--scale 2` sets the device pixel ratio, which keeps text sharp.
 - `--wait-for '<css>'` waits until the page is ready.

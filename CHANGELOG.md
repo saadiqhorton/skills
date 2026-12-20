@@ -5,6 +5,10 @@ All notable changes to this repo are documented here. The format is based on [Ke
 ## [Unreleased]
 
 ### Added
+- **`concise-pr-description` v1.4.0**: web viewport presets and custom request headers in `capture.sh`
+  - `--mobile` (375x812) and `--tablet` (768x1024) for `web`; when combined with `--viewport` or each other, the last one on the command line wins; `--scale` is unchanged (default 2); works through `before-after` and `auto`
+  - `--header 'Name: value'` (repeatable) sends extra HTTP request headers through Playwright, for protected preview deployments; the value is passed through the environment and never printed
+  - `references/screenshots.md`: troubleshooting tip for protected preview deployments that return 401 or 403, using Vercel's Protection Bypass for Automation
 - **`agent-verification` OpenCode and Pi adapters** (`scripts/adapters/opencode-plugin.js`, `scripts/adapters/pi-extension.ts`)
   - OpenCode: one plugin file for V1 (1.18.29+) and V2, using the documented object export with `server()` and `setup()`. Blocks `edit`, `write`, `apply_patch`/`patch` on protected paths before the tool runs, and sends a failing gate back once when the session finishes
   - Pi: an extension that blocks `edit` and `write` on protected paths in `tool_call`, and continues once with the failure at `agent_before_settle` when the gate fails

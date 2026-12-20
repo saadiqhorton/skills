@@ -47,7 +47,7 @@ All notable changes to this repo are documented here. The format is based on [Ke
 - **Repo layout**: every skill moved from its category folder (the agentic-dev or software-development category) to a real folder at `skills/<name>/`, the layout most skill collections use
   - The `skills/<name>` symlinks are gone, so a Windows checkout without symlink support no longer breaks Gemini CLI or Copilot installs
   - Categories stay as groupings: README section headings and `CATEGORIES.md` rows, not folders
-  - Old links to a skill's former category path (`saadiqhorton/skills` tree or blob URLs under the agentic-dev or software-development category) now point at `skills/<skill>`
+  - **Breaking:** old tree/blob URLs under the old agentic-dev and software-development category folders stop working (GitHub returns 404); use `skills/<name>`. `npx skills add saadiqhorton/skills@<name>` is unaffected.
   - Claude and Cursor marketplace entries point at `./skills/<name>`; Codex's `skills` is `./skills/`
   - `npx skills add saadiqhorton/skills@<skill>` works the same, since the CLI finds skills by name
   - CI checks the flat layout, and `PLUGIN-MANIFESTS.md` moved to `.github/PLUGIN-MANIFESTS.md`

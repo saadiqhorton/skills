@@ -55,6 +55,7 @@ All notable changes to this repo are documented here. The format is based on [Ke
   - `check-pr-body.sh`: a required attribution footer at the end ("Generated with …", `Co-authored-by:`, or a line matching `CHECK_PR_BODY_FOOTER_ALLOWLIST` or `.github/pr-body-footer-allowlist`) no longer counts for the emoji check or word counts; emoji elsewhere is still a FAIL
   - New `scripts/tests/run.sh` regression tests for these fixes
   - `capture.sh doctor`: finds the headless shell that headless launch uses, so `--only-shell` installs are checked instead of reported missing; the timeout fallback used when `timeout` is missing (default macOS) no longer waits for the full limit after a successful launch
+  - Review fixes: `[unrelated?]` no longer tags a PR's own commits (backup branches, after merging the base, detached HEAD); the footer exemption covers at most 3 trailing lines; the allowlist file accepts CRLF; with `PLAYWRIGHT_BROWSERS_PATH=0` doctor reports the `.local-browsers` path it launches; CI installs Playwright and Chromium so the Playwright tests run
 - **`agent-verification` v1.1.0** — OpenCode and Pi now have their own adapters instead of the fallback only
   - `references/hooks.md`: OpenCode (V1 and V2) and Pi sections with doc links, wiring, and live-test status; status table rows for both
   - The guard also protects `.pi/extensions/` and `.pi/settings.json`

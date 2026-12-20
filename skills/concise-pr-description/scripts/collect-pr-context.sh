@@ -160,7 +160,28 @@ if [ -z "$upstream" ] && [ "$branch" != HEAD ] && git rev-parse --verify --quiet
 fi
 
 # Other local branches that could explain a commit.
-other_branches=$(git for-each-ref --format='%(refname:short)' refs/heads | grep -vxF "$branch" || true)
+# Commits on the branch's own first-parent line are the branch's own work.
+# Anything else in the range was brought in by a merge.
+first_parent=" $(git rev-list --first-parent "$mb..HEAD" | tr '
+' ' ') "
+
+# On a detached HEAD the branch name is "HEAD", so the branch's own local
+# branch would count as "another" branch. Skip the other-branch check there.
+other_branches=""
+if [ "$branch" != HEAD ]; then
+  for ob in $(git for-each-ref --format='%(refname:short)' refs/heads); do
+    [ "$ob" = "$branch" ] && continue
+    # A branch that contains HEAD (a backup or a copy of this branch) holds
+    # this PR's commits too, so it says nothing about where they came from.
+    git merge-base --is-ancestor HEAD "$ob" && continue
+    # So does a branch left at an earlier commit of this branch's own line.
+    obtip=$(git rev-parse "$ob")
+    case "$first_parent" in *" $obtip "*) continue ;; esac
+    [ "$obtip" = "$mb" ] && continue
+    other_branches="$other_branches $ob"
+  done
+fi
+
 
 commits=""
 unpushed=0
@@ -173,10 +194,14 @@ for c in $(git rev-list --reverse "$mb..HEAD"); do
     flags="$flags [unpushed]"; unpushed=$((unpushed + 1))
   fi
   reasons=""
-  parents=$(git rev-list --parents -n 1 "$c" | cut -d' ' -f2-)
+  parents=""
+  case "$first_parent" in
+    *" $c "*) ;;
+    *) parents=$(git rev-list --parents -n 1 "$c" | cut -d' ' -f2-) ;;
+  esac
   for pp in $parents; do
-    # A parent on the base's history that is older than the merge-base means the
-    # commit (or the branch merged by it) started from an older base.
+    # Only for commits a merge brought in: a parent on the base's history that
+    # is older than the merge-base means the merged branch started from an older base.
     if [ "$pp" != "$mb" ] && git merge-base --is-ancestor "$pp" "$compare_sha" && git merge-base --is-ancestor "$pp" "$mb"; then
       reasons="$reasons; starts from $(short "$pp"), older than the merge-base $(short "$mb")"
     fi

@@ -62,6 +62,27 @@ mkdir -p "$TMP/repo/.github"; printf '# comment\n^Made by RoboHelper\n' > "$TMP/
 out=$(cd "$TMP/repo" && sh "$S/check-pr-body.sh" custom.md); rc=$?
 [ $rc -eq 0 ] && ok "allowlist file exempts a custom footer" || bad "allowlist file exempts a custom footer" "$out"
 
+
+# Footer cap: at most 3 trailing footer lines are exempt.
+cp "$body" "$TMP/many.md"
+python3 - "$TMP/many.md" <<'PY'
+import sys
+with open(sys.argv[1], "a", encoding="utf-8") as f:
+    for i in range(60):
+        f.write("Co-authored-by: Bot \U0001F916 <bot@example.com>\n")
+PY
+out=$(cd "$TMP" && sh "$S/check-pr-body.sh" many.md); rc=$?
+[ $rc -ne 0 ] && ok "60 trailing footer lines are not all exempt" || bad "60 trailing footer lines are not all exempt" "$out"
+cp "$body" "$TMP/three.md"
+printf 'Co-authored-by: A <a@example.com>\nSigned-off-by: B <b@example.com>\n' >> "$TMP/three.md"
+out=$(cd "$TMP" && sh "$S/check-pr-body.sh" three.md); rc=$?
+[ $rc -eq 0 ] && ok "a 3-line attribution footer is exempt" || bad "a 3-line attribution footer is exempt" "$out"
+
+# Allowlist file with CRLF line endings.
+mkdir -p "$TMP/crlf/.github"; printf '# comment\r\n^Made by RoboHelper\r\n' > "$TMP/crlf/.github/pr-body-footer-allowlist"; cp "$TMP/custom.md" "$TMP/crlf/"
+out=$(cd "$TMP/crlf" && sh "$S/check-pr-body.sh" custom.md); rc=$?
+[ $rc -eq 0 ] && ok "allowlist file with CRLF line endings works" || bad "allowlist file with CRLF line endings works" "$out"
+
 echo "# collect-pr-context.sh: fetch, stale base, unpushed and unrelated commits"
 G="$TMP/git"; mkdir -p "$G"
 git init -q --bare "$G/origin.git"
@@ -86,7 +107,6 @@ git clone -q "$G/origin.git" "$G/local" 2>/dev/null
 )
 second=$(git -C "$G/seed" rev-parse --short 'main~1')
 third=$(git -C "$G/seed" rev-parse --short main)
-side=$(git -C "$G/seed" rev-parse --short feature)
 git -C "$G/local" update-ref refs/remotes/origin/main "$second"
 out=$(cd "$G/local" && sh "$S/collect-pr-context.sh" origin/main)
 has "fetches the base" "$out" "fetch: fetched origin/main"
@@ -94,8 +114,7 @@ has "warns the local base was stale" "$out" "local origin/main was stale: $secon
 has "warns the branch is behind the fresh base" "$out" "not up to date with origin/main ($third)"
 has "flags the unpushed commit" "$out" "\[unpushed\] fix: unpushed change"
 has "warns about unpushed commits" "$out" "not on origin/feature (unpushed)"
-has "flags a commit that is also on another local branch" "$out" "$side \[unrelated?; also on local branch feature\] side work"
-has "warns about unrelated commits" "$out" "look unrelated to this PR"
+hasnt "a local branch left at this branch's own earlier commit does not tag it" "$out" "unrelated"
 [ "$(git -C "$G/local" rev-parse --short origin/main)" = "$third" ] && ok "fetch updated origin/main" || bad "fetch updated origin/main"
 
 git -C "$G/local" remote set-url origin "$G/missing.git"
@@ -115,6 +134,30 @@ out=$(cd "$G/local" && sh "$S/collect-pr-context.sh" origin/main)
 has "flags a merged commit from another local branch" "$out" "\[unrelated?; also on local branch old-work\] old: unrelated"
 out=$(cd "$G/local" && COLLECT_NO_FETCH=1 sh "$S/collect-pr-context.sh" origin/main)
 has "COLLECT_NO_FETCH=1 skips the fetch" "$out" "fetch: skipped"
+
+
+# Poteto's review cases: normal PR commits must not be tagged [unrelated?].
+P="$TMP/poteto"; mkdir -p "$P"
+git init -q --bare "$P/origin.git"
+git clone -q "$P/origin.git" "$P/repo" 2>/dev/null
+(
+  cd "$P/repo" || exit 1
+  git checkout -q -b main
+  echo a > f; git add f; git commit -qm 'base 1'
+  git push -q origin main
+  git checkout -q -b pr
+  echo p > p; git add p; git commit -qm 'pr: own work'
+  git branch backup
+)
+out=$(cd "$P/repo" && sh "$S/collect-pr-context.sh" origin/main)
+hasnt "a local backup branch at the PR head does not tag the PR commit" "$out" "unrelated"
+( cd "$P/repo" && git branch -D backup -q && git checkout -q main && echo b > f && git commit -qam 'base 2' && git push -q origin main && git checkout -q pr && git merge -q --no-edit origin/main )
+out=$(cd "$P/repo" && sh "$S/collect-pr-context.sh" origin/main)
+hasnt "after merging origin/main, the PR commit is not tagged" "$out" "unrelated"
+( cd "$P/repo" && git checkout -q --detach )
+out=$(cd "$P/repo" && sh "$S/collect-pr-context.sh" origin/main)
+hasnt "on a detached HEAD, commits are not tagged unrelated" "$out" "unrelated"
+( cd "$P/repo" && git checkout -q pr )
 
 echo "# capture.sh: Playwright lookup and launch check"
 pwmod=${PW_TEST_MODULE:-}
@@ -180,6 +223,25 @@ else
     [ $((t1 - t0)) -lt 15 ] && ok "doctor without timeout(1) returns promptly ($((t1 - t0))s)" || bad "doctor without timeout(1) returns promptly ($((t1 - t0))s)" "$out"
   else
     skip "Chromium does not launch here; no-timeout timing check skipped"
+  fi
+
+  # PLAYWRIGHT_BROWSERS_PATH=0: browsers live in playwright-core/.local-browsers.
+  L="$TMP/localpw"; mkdir -p "$L"; git init -q "$L"
+  core=$(dirname "$(cd "$pwmod" && pwd -P)")/playwright-core
+  mkdir -p "$L/node_modules"
+  cp -rL "$(cd "$pwmod" && pwd -P)" "$L/node_modules/playwright"
+  [ -d "$core" ] && cp -rL "$core" "$L/node_modules/playwright-core"
+  lb="$L/node_modules/playwright-core/.local-browsers"
+  src_cache=${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}
+  mkdir -p "$lb"
+  for d in "$src_cache"/chromium*-1260 "$src_cache"/chromium_headless_shell-* "$src_cache"/ffmpeg-*; do [ -d "$d" ] && cp -R "$d" "$lb/"; done
+  if ls "$lb"/chromium* >/dev/null 2>&1; then
+    out=$(cd "$L" && PLAYWRIGHT_BROWSERS_PATH=0 bash "$S/capture.sh" doctor 2>&1)
+    has "PLAYWRIGHT_BROWSERS_PATH=0 reports .local-browsers as the cache" "$out" "playwright browser cache: $lb"
+    reported=$(printf '%s\n' "$out" | sed -n 's/^playwright chromium: //p')
+    case "$reported" in "$lb"/*) ok "PLAYWRIGHT_BROWSERS_PATH=0 reports the binary it launches" ;; *) bad "PLAYWRIGHT_BROWSERS_PATH=0 reports the binary it launches" "$out" ;; esac
+  else
+    skip "no Playwright browsers to copy; PLAYWRIGHT_BROWSERS_PATH=0 check skipped"
   fi
   out=$(cd "$W" && PLAYWRIGHT_BROWSERS_PATH="$TMP/empty-cache" bash "$S/capture.sh" doctor 2>&1)
   has "doctor reports a missing Playwright browser" "$out" "playwright chromium: missing"

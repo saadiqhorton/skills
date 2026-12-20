@@ -171,7 +171,9 @@ headless_shell_path() {
   rev=$( cd "$1" 2>/dev/null && NODE_PATH="$1:$1/node_modules" node -e "const fs=require('fs'),path=require('path');const req=(m,from)=>{try{return require.resolve(m,{paths:[from]})}catch(e){return null}};let pw=null;for(const m of ['playwright','@playwright/test','playwright-core']){pw=req(m+'/package.json',process.cwd());if(pw)break}if(!pw)process.exit(0);let d=path.dirname(pw);const core=req('playwright-core/package.json',d);if(core)d=path.dirname(core);try{const b=JSON.parse(fs.readFileSync(path.join(d,'browsers.json'),'utf8')).browsers.find(x=>x.name==='chromium-headless-shell');if(b)console.log(b.revision+' '+d)}catch(e){}" 2>/dev/null )
   [ -n "$rev" ] || return 0
   core=${rev#* }; rev=${rev%% *}
-  for base in "$2" "$core/.local-browsers"; do
+  # With PLAYWRIGHT_BROWSERS_PATH=0, Playwright only uses .local-browsers.
+  if [ "${PLAYWRIGHT_BROWSERS_PATH:-}" = 0 ]; then bases="$core/.local-browsers"; else bases="$2 $core/.local-browsers"; fi
+  for base in $bases; do
     for b in "$base/chromium_headless_shell-$rev"/chrome-headless-shell*/chrome-headless-shell*; do
       [ -f "$b" ] && [ -x "$b" ] && { printf '%s' "$b"; return 0; }
     done
@@ -185,7 +187,9 @@ playwright_report() {
   pwd_dir=$1
   exe=$( cd "$pwd_dir" 2>/dev/null && node -e "let p;try{p=require(require.resolve('playwright',{paths:[process.cwd()]}))}catch(e){p=require(require.resolve('@playwright/test',{paths:[process.cwd()]}))}console.log(p.chromium.executablePath())" 2>/dev/null )
   cache=${PLAYWRIGHT_BROWSERS_PATH:-}
-  if [ "$cache" = 0 ]; then cache=""; fi
+  if [ "$cache" = 0 ]; then
+    cache=$( cd "$pwd_dir" 2>/dev/null && NODE_PATH="$pwd_dir:$pwd_dir/node_modules" node -e "const path=require('path');const req=(m,from)=>{try{return require.resolve(m,{paths:[from]})}catch(e){return null}};let pw=null;for(const m of ['playwright','@playwright/test','playwright-core']){pw=req(m+'/package.json',process.cwd());if(pw)break}if(!pw)process.exit(0);let d=path.dirname(pw);const core=req('playwright-core/package.json',d);if(core)d=path.dirname(core);console.log(path.join(d,'.local-browsers'))" 2>/dev/null )
+  fi
   if [ -z "$cache" ]; then
     case "$(uname -s)" in Darwin) cache="$HOME/Library/Caches/ms-playwright" ;; *) cache="$HOME/.cache/ms-playwright" ;; esac
   fi

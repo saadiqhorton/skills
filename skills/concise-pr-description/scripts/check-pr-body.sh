@@ -79,6 +79,7 @@ is_footer_line() {
 ' "$1" "$fl" | LC_ALL=C grep -Eq -- "$CHECK_PR_BODY_FOOTER_ALLOWLIST"; then return 0; fi
   if [ -n "$allow_file" ] && [ -r "$allow_file" ]; then
     while IFS= read -r re || [ -n "$re" ]; do
+      re=$(printf '%s' "$re" | tr -d '\r')
       case "$re" in ''|'#'*) continue ;; esac
       if printf '%s
 %s
@@ -89,12 +90,16 @@ is_footer_line() {
 }
 i=$nlines
 seen_footer=0
+footer_lines=0
 while [ "$i" -ge 1 ]; do
   cur=$(sed -n "${i}p" "$file")
   trimmed=$(printf '%s' "$cur" | tr -d ' 	
 ')
   if [ -z "$trimmed" ]; then i=$((i - 1)); continue; fi
-  if is_footer_line "$cur"; then seen_footer=1; footer_from=$i; i=$((i - 1)); continue; fi
+  # A footer is at most 3 lines. More trailing footer-like lines are body text.
+  if [ "$footer_lines" -lt 3 ] && is_footer_line "$cur"; then
+    seen_footer=1; footer_lines=$((footer_lines + 1)); footer_from=$i; i=$((i - 1)); continue
+  fi
   # A separator directly above the footer belongs to it.
   if [ "$seen_footer" = 1 ]; then
     case "$trimmed" in ---|\*\*\*|___|----) footer_from=$i ;; esac

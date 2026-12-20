@@ -78,7 +78,7 @@ The script fetches the base's remote branch first (best effort, 20-second limit;
 - `local origin/main was stale`: the fetch moved the base; the merge-base is computed from the fresh one.
 - `not up to date with origin/main`: the branch started before the current base.
 
-Each commit under `== COMMITS (oldest first) ==` can carry flags. `[unpushed]` means the commit is not on the branch's upstream. `[unrelated? ...]` means it also exists on another local branch, or it starts from a base older than the merge-base. Leave commits that don't belong to this PR out of the description, and mention in your report which ones you left out.
+Each commit under `== COMMITS (oldest first) ==` can carry flags. `[unpushed]` means the commit is not on the branch's upstream. `[unrelated? ...]` means the commit looks like it came from somewhere else: it also exists on another local branch that is not a copy of this branch (not one that contains HEAD or points at an earlier commit of this branch's own line), or a merge brought it in from a branch that started from a base older than the merge-base. On a detached HEAD the other-branch check is skipped. The tag is a hint, not proof: check each tagged commit against the diff, and leave it out of the description only if it really doesn't belong to this PR. Mention in your report which commits you left out.
 
 If you can't run the script, use `git log --reverse --format='%h %s%n%b' origin/<base>..HEAD` and `git diff --stat` / `git diff` against that base (or `gh pr view --json baseRefName` to find it). Read the actual diff, not only the commit subjects. If the conversation already explains the bug (an issue, an error log, a user report), use it.
 

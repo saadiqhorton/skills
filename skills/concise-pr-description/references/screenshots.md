@@ -87,11 +87,26 @@ Renderer notes from testing:
 `capture.sh web URL` uses Playwright when it can be found: in `./node_modules`, in `$CAPTURE_PLAYWRIGHT_DIR/node_modules`, in the workspace root, in workspace packages listed in `pnpm-workspace.yaml` or the `workspaces` field of `package.json` (otherwise up to two folders deep), in pnpm's `node_modules/.pnpm`, or in the global npm root. `doctor` uses the same lookup. When Playwright is found, `doctor` also launches its Chromium headless with a timeout. If that fails, it prints the missing system libraries (`ldd`, lines marked "not found") and the fix from the [Playwright browser docs](https://playwright.dev/docs/browsers): `npx playwright install-deps chromium`, or `npx playwright install --with-deps chromium`. If Playwright's own browser isn't installed, it falls back to the installed Chrome.
 
 - `--viewport 1280x800` sets the viewport, and `--scale 2` sets the device pixel ratio, which keeps text sharp.
+- `--mobile` sets the viewport to 375x812, and `--tablet` sets it to 768x1024. Use them when the PR changes a phone or tablet layout. If `--mobile`, `--tablet`, and `--viewport` appear together, the last one on the command line wins, so `--mobile --viewport 390x844` captures 390x844. The presets only change the viewport; `--scale` stays 2 unless you set it, so a mobile shot is 750x1624 pixels. The presets also work with `before-after` and `auto`. They set a viewport size only: they do not emulate a mobile user agent or touch input.
+- `--header 'Name: value'` adds an HTTP request header, and can be repeated. It needs Playwright, and the value is passed to Playwright through the environment, so it does not appear in the script's output or in the process list.
 - `--wait-for '<css>'` waits until the page is ready.
 - `--selector '<css>'` clips to one element, which is usually the right crop.
 - `--full-page` captures the whole scrolling page.
 - Animations are disabled, and the page uses a dark color scheme.
 - Without Playwright, it uses `chrome --headless=new --screenshot --window-size=W,H`. That captures the viewport only and can't wait for or clip to a selector, so use `--crop` instead.
+- **Protected preview deployments (401 or 403).** A preview URL behind deployment protection, such as Vercel's, returns a login page or an error instead of the app. Check the status first:
+
+  ```sh
+  curl -s -o /dev/null -w '%{http_code}\n' https://your-preview.example.com
+  ```
+
+  - For a Vercel deployment, use Protection Bypass for Automation if you have the project's bypass secret. Send it as the `x-vercel-protection-bypass` header, which Vercel recommends, or as a query parameter with the same name ([Vercel: Protection Bypass for Automation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation)). Add `x-vercel-set-bypass-cookie: true` as well if the page loads other protected resources. If the Vercel CLI is signed in and linked to the project, `vercel curl` adds the bypass header for you, which is handy for checking the status ([Vercel CLI: curl](https://vercel.com/docs/cli/curl)).
+
+    ```sh
+    capture.sh web https://your-preview.example.com --header "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" --header 'x-vercel-set-bypass-cookie: true'
+    ```
+
+  - Otherwise, capture against a local build or dev server, or ask the user for a bypass token. Don't put a token in the PR body, a screenshot, or a committed file.
 - For pages behind a login, start the dev server with a seeded test user, or use a Playwright script with `storageState`. Never paste real credentials into a capture command.
 - **Do not use `before-after` for a live web server.** That helper only changes the capture process's git worktree; it does not start, rebuild, or switch the server. Capture each side separately into one absolute shared directory: `capture.sh web URL --name before-1 --out /absolute/path/repo/.pr-assets/my-fix`, rebuild on the feature branch, then use `--name after-1 --out /absolute/path/repo/.pr-assets/my-fix` (same URL, viewport, and selector). Attach with `scripts/attach-images.sh --dir /absolute/path/repo/.pr-assets/my-fix`.
 

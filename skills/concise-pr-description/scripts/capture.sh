@@ -30,6 +30,12 @@
 #   --font-size N      terminal font size          (default 15)
 #   --scale N          pixel density for term/web  (default 2, keeps text readable)
 #   --viewport WxH     web viewport                (default 1280x800)
+#   --mobile           web viewport 375x812 (phone)
+#   --tablet           web viewport 768x1024 (tablet)
+#                      Of --mobile, --tablet and --viewport, the last one on the
+#                      command line wins. Presets don't change --scale (default 2).
+#   --header 'N: v'    web: extra HTTP request header, repeatable (Playwright only);
+#                      the value is never printed
 #   --selector CSS     web: clip to this element (and wait for it)
 #   --wait-for CSS     web: wait for this selector before shooting
 #   --full-page        web: capture the full scrolling page
@@ -274,7 +280,7 @@ PY
 
 # ---------- options ----------
 OUT=""; NAME=""; BOXES=""; LABELS=""; LABEL_AT="20,20"; CROP=""; COLS=100; FONT=15; SCALE=2
-RENDERER="${CAPTURE_RENDERER:-}"; VIEWPORT=1280x800; SELECTOR=""; WAITFOR=""; FULLPAGE=0; PROMPT='$'; SHOWEXIT=0; TITLE=""
+RENDERER="${CAPTURE_RENDERER:-}"; VIEWPORT=1280x800; SELECTOR=""; WAITFOR=""; FULLPAGE=0; HEADERS="${CAPTURE_WEB_HEADERS:-}"; PROMPT='$'; SHOWEXIT=0; TITLE=""
 NL='
 '
 CMD=""; ARGS=()
@@ -291,6 +297,13 @@ while [ $# -gt 0 ]; do
     --font-size) FONT=$2; shift 2 ;;
     --scale) SCALE=$2; shift 2 ;;
     --viewport) VIEWPORT=$2; shift 2 ;;
+    --mobile) VIEWPORT=375x812; shift ;;
+    --tablet) VIEWPORT=768x1024; shift ;;
+    --header)
+      [ $# -ge 2 ] || die "--header needs 'Name: value'"
+      case "$2" in *:*) ;; *) die "--header needs 'Name: value'" ;; esac
+      case "$2" in *"$NL"*) die "--header cannot contain a newline" ;; esac
+      HEADERS="$HEADERS$2$NL"; shift 2 ;;
     --selector) SELECTOR=$2; shift 2 ;;
     --wait-for) WAITFOR=$2; shift 2 ;;
     --full-page) FULLPAGE=1; shift ;;
@@ -484,17 +497,26 @@ cmd_web() {
   chrome=$(find_chrome || true)
   pwpath=$(playwright_paths)
   pwdir=$(playwright_dir "$pwpath" || true)
+  if [ -n "$HEADERS" ] && [ -z "$pwdir" ]; then
+    die "--header needs Playwright; the other web capture tools cannot send custom headers"
+  fi
   if [ -n "$pwdir" ]; then
     js=$(mktemp "${TMPDIR:-/tmp}/cap.XXXXXX.cjs")
     cat > "$js" <<'JS'
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('@playwright/test'); }
 const { chromium } = pw;
 const [url, out, vw, vh, scale, sel, waitFor, full, chromePath] = process.argv.slice(2);
+const extraHTTPHeaders = {};
+for (const h of (process.env.CAPTURE_WEB_HEADERS || '').split('\n')) {
+  const i = h.indexOf(':');
+  if (i > 0) extraHTTPHeaders[h.slice(0, i).trim()] = h.slice(i + 1).trim();
+}
 (async () => {
   let browser;
   try { browser = await chromium.launch(); }
   catch (e) { if (!chromePath) throw e; browser = await chromium.launch({ executablePath: chromePath }); }
-  const page = await browser.newPage({ viewport: { width: +vw, height: +vh }, deviceScaleFactor: +scale, colorScheme: 'dark' });
+  const context = await browser.newContext({ viewport: { width: +vw, height: +vh }, deviceScaleFactor: +scale, colorScheme: 'dark', extraHTTPHeaders });
+  const page = await context.newPage();
   await page.goto(url, { waitUntil: 'networkidle' });
   if (waitFor) await page.waitForSelector(waitFor, { state: 'visible' });
   await page.evaluate(() => document.fonts && document.fonts.ready);
@@ -503,10 +525,11 @@ const [url, out, vw, vh, scale, sel, waitFor, full, chromePath] = process.argv.s
   await browser.close();
 })().catch(e => { console.error(e.message); process.exit(1); });
 JS
-    if NODE_PATH="$pwdir:$pwdir/node_modules" node "$js" "$url" "$png" "$vw" "$vh" "$SCALE" "$SELECTOR" "$WAITFOR" "$FULLPAGE" "$chrome"; then
+    if NODE_PATH="$pwdir:$pwdir/node_modules" CAPTURE_WEB_HEADERS="$HEADERS" node "$js" "$url" "$png" "$vw" "$vh" "$SCALE" "$SELECTOR" "$WAITFOR" "$FULLPAGE" "$chrome"; then
       rm -f "$js"; finish "$png"; return
     fi
     rm -f "$js"; warn "Playwright failed; trying headless Chrome"
+    [ -z "$HEADERS" ] || die "Playwright failed, and the other web capture tools cannot send --header"
     rm -f "$png"
   elif have npx && [ -z "$SELECTOR" ] && npx --no-install playwright --version >/dev/null 2>&1; then
     set -- --viewport-size "$vw,$vh"
@@ -694,6 +717,8 @@ cmd_before_after() {
   [ -n "$RENDERER" ] && passthru+=(--renderer "$RENDERER")
   [ -n "$SELECTOR" ] && passthru+=(--selector "$SELECTOR")
   [ -n "$WAITFOR" ] && passthru+=(--wait-for "$WAITFOR")
+  # Headers go through the environment so their values don't show in process lists.
+  [ -n "$HEADERS" ] && export CAPTURE_WEB_HEADERS="$HEADERS"
   [ "$FULLPAGE" = 1 ] && passthru+=(--full-page)
   [ "$SHOWEXIT" = 1 ] && passthru+=(--show-exit)
   wt=$(mktemp -d "${TMPDIR:-/tmp}/pr-before.XXXXXX")

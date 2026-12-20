@@ -253,6 +253,80 @@ else
   has "missing browser gives the install hint" "$out" "npx playwright install chromium"
 fi
 
+
+echo "# capture.sh: viewport presets and request headers"
+W2="$TMP/vp"; mkdir -p "$W2"; git init -q "$W2"
+if [ -n "${pwmod:-}" ] && [ -d "$pwmod" ] && command -v node >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+  mkdir -p "$W2/node_modules"
+  pwreal=$(cd "$pwmod" && pwd -P)
+  cp -rL "$pwreal" "$W2/node_modules/playwright"
+  pwc=$(dirname "$pwreal")/playwright-core
+  [ -d "$pwc" ] && cp -rL "$pwc" "$W2/node_modules/playwright-core"
+  printf '<!doctype html><body style="margin:0"><h1>viewport</h1>' > "$W2/page.html"
+  png_size() { python3 -c 'import struct,sys;d=open(sys.argv[1],"rb").read(24);w,h=struct.unpack(">II",d[16:24]);print(f"{w}x{h}")' "$1"; }
+  shot_size() { # shot_size NAME.png
+    f=$(ls "$W2"/.pr-assets/*/"$1" 2>/dev/null | head -n 1)
+    if [ -n "$f" ]; then png_size "$f"; else echo none; fi
+  }
+  size_of() { # size_of NAME OPTS...
+    n=$1; shift
+    (cd "$W2" && bash "$S/capture.sh" web "file://$W2/page.html" "$@" --name "$n" >/dev/null 2>&1)
+    shot_size "$n.png"
+  }
+  got=$(size_of default); [ "$got" = 2560x1600 ] && ok "default viewport is 1280x800 at scale 2 ($got)" || bad "default viewport is 1280x800 at scale 2" "$got"
+  got=$(size_of mobile --mobile); [ "$got" = 750x1624 ] && ok "--mobile captures 375x812 at scale 2 ($got)" || bad "--mobile captures 375x812 at scale 2" "$got"
+  got=$(size_of tablet --tablet); [ "$got" = 1536x2048 ] && ok "--tablet captures 768x1024 at scale 2 ($got)" || bad "--tablet captures 768x1024 at scale 2" "$got"
+  got=$(size_of preset_then_vp --mobile --viewport 500x600); [ "$got" = 1000x1200 ] && ok "--viewport after --mobile wins ($got)" || bad "--viewport after --mobile wins" "$got"
+  got=$(size_of vp_then_preset --viewport 500x600 --tablet); [ "$got" = 1536x2048 ] && ok "--tablet after --viewport wins ($got)" || bad "--tablet after --viewport wins" "$got"
+  (cd "$W2" && bash "$S/capture.sh" auto "file://$W2/page.html" --mobile --name autom >/dev/null 2>&1)
+  got=$(shot_size autom.png)
+  [ "$got" = 750x1624 ] && ok "auto passes --mobile to web ($got)" || bad "auto passes --mobile to web" "$got"
+  (cd "$W2" && git add page.html >/dev/null 2>&1 && git -c user.name=t -c user.email=t@e commit -qm page >/dev/null 2>&1 && bash "$S/capture.sh" before-after --base HEAD --tablet -- web "file://$W2/page.html" >/dev/null 2>&1)
+  f=$(ls "$W2"/.pr-assets/*/after-*.png 2>/dev/null | head -n 1); got=$([ -n "$f" ] && png_size "$f" || echo none)
+  [ "$got" = 1536x2048 ] && ok "before-after passes --tablet through ($got)" || bad "before-after passes --tablet through" "$got"
+
+  # Header: a local server answers with the header it received.
+  cat > "$W2/server.py" <<'PY'
+import http.server, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        got = self.headers.get("x-test-bypass") == "s3cret-value-42"
+        body = ("<h1>" + ("header-ok" if got else "header-missing") + "</h1>").encode()
+        self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *a): pass
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+PY
+  port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
+  python3 "$W2/server.py" "$port" >/dev/null 2>&1 &
+  srv=$!
+  sleep 1
+  out=$(cd "$W2" && bash "$S/capture.sh" web "http://127.0.0.1:$port/" --header 'x-test-bypass: s3cret-value-42' --name hdr 2>&1)
+  f=$(ls "$W2"/.pr-assets/*/hdr.png 2>/dev/null | head -n 1)
+  if command -v tesseract >/dev/null 2>&1 && [ -n "$f" ]; then
+    txt=$(tesseract "$f" - 2>/dev/null | tr -d ' \n')
+    case "$txt" in *header-ok*) ok "--header reaches the server" ;; *) bad "--header reaches the server" "$txt" ;; esac
+  else
+    skip "tesseract not installed; header delivery check skipped"
+  fi
+  hasnt "--header value is not printed" "$out" "s3cret-value-42"
+  out=$(cd "$W2" && CAPTURE_PLAYWRIGHT_DIR="$W2" bash "$S/capture.sh" before-after --base HEAD --header 'x-test-bypass: s3cret-value-42' -- web "http://127.0.0.1:$port/" 2>&1)
+  if command -v tesseract >/dev/null 2>&1; then
+    for side in before after; do
+      f=$(ls "$W2"/.pr-assets/*/"$side"-*.png 2>/dev/null | tail -n 1)
+      txt=$([ -n "$f" ] && tesseract "$f" - 2>/dev/null | tr -d ' \n')
+      case "$txt" in *header-ok*) ok "before-after passes --header to the $side capture" ;; *) bad "before-after passes --header to the $side capture" "$txt" ;; esac
+    done
+  else
+    skip "tesseract not installed; before-after header check skipped"
+  fi
+  hasnt "before-after does not print the --header value" "$out" "s3cret-value-42"
+  out=$(cd "$W2" && bash "$S/capture.sh" web "http://127.0.0.1:$port/" --header 'bad-header' --name badh 2>&1); rc=$?
+  [ $rc -ne 0 ] && ok "--header without a colon is rejected" || bad "--header without a colon is rejected" "$out"
+  kill "$srv" 2>/dev/null; wait "$srv" 2>/dev/null
+else
+  skip "Playwright, node, or python3 missing; viewport preset and header checks skipped"
+fi
+
 echo
 echo "$pass passed, $fail failed, $skip skipped"
 [ "$fail" -eq 0 ]

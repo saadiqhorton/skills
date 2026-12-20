@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs git and a POSIX shell (bash for capture.sh). Optional - gh 2.99+ (image upload), freeze + rsvg-convert or aha + Chrome (terminal shots), Playwright or Chrome (web), grim/maim/screencapture/PowerShell (windows), ImageMagick (boxes, labels).
 metadata:
   author: Saadiq Horton
-  version: "1.3.1"
+  version: "1.4.0"
   style-source: "Modeled on ThePrimeagen's automated Omarchy PRs (github.com/omacom/omarchy, Nov 2026). Not affiliated."
 ---
 

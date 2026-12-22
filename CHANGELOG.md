@@ -5,6 +5,9 @@ All notable changes to this repo are documented here. The format is based on [Ke
 ## [Unreleased]
 
 ### Added
+- **`upskill` v1.0.0** — new skill in the `agentic-dev` category, adapted from Jakub Krehel's [`jakubkrehel/skills`](https://github.com/jakubkrehel/skills/tree/main/skills/upskill) under its MIT license
+  - Reviews project records and past agent sessions, counts recurring patterns and their cost, and proposes ranked tooling at the lightest effective mechanism
+  - Includes session-source guidance, a reader brief, Codex display metadata, and explicit privacy rules for sensitive session history
 - **`concise-pr-description` v1.4.0**: web viewport presets and custom request headers in `capture.sh`
   - `--mobile` (375x812) and `--tablet` (768x1024) for `web`; when combined with `--viewport` or each other, the last one on the command line wins; `--scale` is unchanged (default 2); works through `before-after` and `auto`
   - `--header 'Name: value'` (repeatable) sends extra HTTP request headers through Playwright, for protected preview deployments; the value is passed through the environment and never printed

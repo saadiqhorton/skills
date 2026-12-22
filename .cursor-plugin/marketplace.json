@@ -49,6 +49,12 @@
       "source": "./skills/repo-docs",
       "version": "1.0.0",
       "description": "Audit, fix, and maintain the documentation of a public-facing GitHub repository."
+    },
+    {
+      "name": "upskill",
+      "source": "./skills/upskill",
+      "version": "1.0.0",
+      "description": "Studies a project and your past agent sessions on it, proposes the skills, hooks and automations that would have saved you the most time, then builds the ones you pick."
     }
   ]
 }

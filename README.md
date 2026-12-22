@@ -9,6 +9,7 @@ A categorized collection of agentic dev, DevOps, and personal productivity skill
 | Skill | Version | Source | Purpose |
 |---|---|---|---|
 | [`workflow-selector/`](./skills/workflow-selector) | v0.3.1 | Thariq (Anthropic), Jun 2 2026 — *"A harness for every task: dynamic workflows in Claude Code"* | Classifies a freeform task into the right **multi-agent workflow** pattern (7 base + 3 compositions) and returns a prompt any agent can run with the right `/goal` and `/loop` modifiers. Includes 10 ready-to-use ESM templates. |
+| [`upskill/`](./skills/upskill) | v1.0.0 | Jakub Krehel — [jakubkrehel/skills](https://github.com/jakubkrehel/skills/tree/main/skills/upskill) | Studies a project and its past agent sessions, ranks evidence-backed proposals for skills, hooks, scripts and automations, then builds the ones the user picks. Explicit invocation only. |
 | [`clone-multi-million-dollar-app/`](./skills/clone-multi-million-dollar-app) | v1.0.3 | Self-authored; grounded in Nate Herk's video *"I Cloned Calendly and Now It's Free Forever"* (2026-08-28) | Rebuilds a $1M+ paid SaaS into a free, self-hostable, open-source (MIT) app with an AI coding agent. Agent-agnostic. Encodes the four-phase `/goal` seed prompt, the ~50-agent testing swarm loop, research-first scoping, the own-the-software-layer rule (UX/rebrand/performance), and the honest ~$15k-for-$200/mo economics. |
 | [`agent-verification/`](./skills/agent-verification) | v1.1.0 | Self-authored | Gives a coding agent checks it can run itself so it fixes its own mistakes: the five rules a check must meet, an audit of existing checks and one command that runs them all, end-to-end tests as a contract the agent cannot rewrite, unit/integration rules that stop the agent agreeing with itself (exact expectations, test-first, reproduction before fix), property-based tests, and TLA+ specs only where timing matters. |
 
@@ -31,6 +32,7 @@ Uses the open [skills](https://github.com/vercel-labs/skills) CLI — no repo cl
 ```bash
 # Project-local (default) — installs under ./<agent>/skills/ in the current repo
 npx skills add saadiqhorton/skills@workflow-selector
+npx skills add saadiqhorton/skills@upskill
 npx skills add saadiqhorton/skills@production-python-code
 npx skills add saadiqhorton/skills@clone-multi-million-dollar-app
 npx skills add saadiqhorton/skills@agent-verification

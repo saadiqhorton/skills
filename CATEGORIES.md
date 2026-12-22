@@ -4,7 +4,7 @@ Categories group the skills in the [README](./README.md#skills) tables. They are
 
 | Category | Domain | Examples |
 |---|---|---|
-| `agentic-dev` | Building and orchestrating AI agents (Claude Code, dynamic workflows, multi-agent systems) | `workflow-selector`, `clone-multi-million-dollar-app`, `agent-verification` |
+| `agentic-dev` | Building and orchestrating AI agents (Claude Code, dynamic workflows, multi-agent systems) | `workflow-selector`, `upskill`, `clone-multi-million-dollar-app`, `agent-verification` |
 | `software-development` | Writing and reviewing production-grade code (Python, design principles, refactoring, PR descriptions, focused improvements, repo docs, repo structure) | `production-python-code`, `concise-pr-description`, `make-it-better`, `repo-docs`, `repo-organizer` |
 | `devops` | Homelab, infrastructure, deployment, monitoring | (planned) |
 | `finance` | Personal finance, banking integrations, transaction tracking | (planned) |

@@ -2,7 +2,6 @@
 name: upskill
 description: Studies a project and your past agent sessions on it, proposes the skills, hooks and automations that would have saved you the most time, then builds the ones you pick.
 license: MIT
-disable-model-invocation: true
 metadata:
   author: Jakub Krehel
   version: "1.0.0"

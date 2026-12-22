@@ -27,6 +27,8 @@ jobs:
         run: git ls-files -z '*.sh' | xargs -0 -r shellcheck -x -S warning
       - name: agent-verification script tests
         run: bash skills/agent-verification/scripts/tests/run.sh
+      - name: repo-organizer script tests
+        run: python3 skills/repo-organizer/scripts/tests/run.py
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

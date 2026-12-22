@@ -55,6 +55,12 @@
       "source": "./skills/upskill",
       "version": "1.0.0",
       "description": "Studies a project and your past agent sessions on it, proposes the skills, hooks and automations that would have saved you the most time, then builds the ones you pick."
+    },
+    {
+      "name": "repo-organizer",
+      "source": "./skills/repo-organizer",
+      "version": "1.0.0",
+      "description": "Organize a code repository - its folder structure, file placement, naming and the way the code itself is divided up."
     }
   ]
 }

@@ -5,6 +5,12 @@ All notable changes to this repo are documented here. The format is based on [Ke
 ## [Unreleased]
 
 ### Added
+- **`repo-organizer` v1.0.0** — new skill in the `software-development` category
+  - Organizes a repo's folders, file placement, naming and code structure; surveys first, proposes a plan, and waits for approval before moving anything
+  - Three jobs: reorganize, restructure code, keep it organized (conventions and "where does this file go?")
+  - Per-stack references for JavaScript/TypeScript, Python, monorepos, and infrastructure or homelab repos, each listing what breaks on a move
+  - Bundles `scripts/repo_map.py` (read-only, stdlib Python): `survey` reports clutter, import cycles, unresolved imports, co-changing files and location-sensitive files; `refs` lists references a move would break or did break; `scripts/tests/run.py` tests it in CI
+  - Passes `skills-ref validate`
 - **`upskill` v1.0.0** — new skill in the `agentic-dev` category, adapted from Jakub Krehel's [`jakubkrehel/skills`](https://github.com/jakubkrehel/skills/tree/main/skills/upskill) under its MIT license
   - Reviews project records and past agent sessions, counts recurring patterns and their cost, and proposes ranked tooling at the lightest effective mechanism
   - Includes session-source guidance, a reader brief, Codex display metadata, and explicit privacy rules for sensitive session history

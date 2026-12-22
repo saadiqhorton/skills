@@ -89,6 +89,7 @@ def join(base, rel):
 
 STRINGS_OR_COMMENTS = re.compile(
     r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`|//[^\n]*|/\*.*?\*/', re.S)
+TRAILING_COMMA = re.compile(r'("(?:\\.|[^"\\\n])*")|,(?=\s*[}\]])')  # keeps strings whole
 JS_IMPORT = re.compile(
     r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']([^"'\n]+)["']""")
 
@@ -129,7 +130,7 @@ class Imports:
         if text is None:
             return {}
         try:
-            data = json.loads(re.sub(r",(\s*[}\]])", r"\1", strip_comments(text)))
+            data = json.loads(TRAILING_COMMA.sub(lambda m: m.group(1) or "", strip_comments(text)))
             return data if isinstance(data, dict) else {}
         except ValueError:
             return {}
@@ -478,26 +479,68 @@ def survey(repo, top):
 # (group) and [param] are whole path segments in file-based routers
 SEG = r"(?:\([\w.-]+\)|\[[\w.\[\]-]*\]|[\w.@-]*\w)"
 TOKEN = re.compile(rf"[@~]?/?(?:\.{{1,2}}/)*{SEG}(?:/{SEG})*/?")
+# import, require, and test-runner calls such as jest.mock and vi.importActual
+JS_SPEC = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|(?:\brequire|[mM]ock|Actual)\s*(?:<[^>]*>)?\(\s*)"""
+                     r"""["']([^"'\n]+)["']""")
+PY_RELATIVE = re.compile(r"^\s*from\s+(\.+)([\w.]*)\s+import\s+([^#]*)")
 TRY_EXT = ("",) + JS_EXT + (".py",)
 
 
 class Tree:
     def __init__(self, files):
-        self.paths = set(files) | dirs_of(files)
+        self.files = set(files)
+        self.paths = self.files | dirs_of(files)
 
-    def find(self, base, token, exts=True):
+    def find(self, base, token, code=False):
+        """The path a token names. An import (code) needs a file; other text may name a folder."""
         p = join(base, token)
-        if not p:
+        if p is None or not (p or code):
             return None
-        return next((p + e for e in (TRY_EXT if exts else ("",)) if p + e in self.paths), None)
+        if code:
+            return next((c for c in js_candidates(p) if c in self.files), None)
+        return next((p + e for e in TRY_EXT if p + e in self.paths), None)
 
-    def find_up(self, base, rest):
+    def find_up(self, base, rest, code=False):
         """Resolve an @/ or ~/ alias, which by convention means the package root or its src/."""
         while True:
-            hit = self.find(base, "src/" + rest) or self.find(base, rest)
+            hit = self.find(base, "src/" + rest, code) or self.find(base, rest, code)
             if hit or not base:
                 return hit
             base = posixpath.dirname(base)
+
+
+def broken(old, new, was, will, tok, code=False):
+    """(resolved before, path it named if it no longer resolves).
+
+    A path that used to resolve from the file's own folder must still do so. An unrelated file
+    of the same name at the repo root doesn't count.
+    """
+    if tok.startswith(("@/", "~/")):
+        hit = old.find_up(was, tok[2:], code)
+        return bool(hit), None if hit and new.find_up(will, tok[2:], code) else hit
+    beside = old.find(was, tok, code)
+    if code and tok.startswith("."):
+        hit = beside
+    else:
+        hit = beside or old.find("", tok, code)
+    ok = new.find(will, tok, code) or (not beside and new.find("", tok, code))
+    return bool(hit), None if ok else hit
+
+
+def broken_python_relative(old, new, was, will, line):
+    m = PY_RELATIVE.match(line)
+    if not m:
+        return
+    up = "../" * (len(m.group(1)) - 1) or "."
+    module = m.group(2).replace(".", "/")
+    names = [n.split()[0] for n in m.group(3).strip("() \n").split(",") if n.split()]
+    for path in [module] if module else [n for n in names if n != "*"]:
+        def find(tree, base):
+            p = join(base, posixpath.join(up, path))
+            return p and next((c for c in (p + ".py", p + "/__init__.py") if c in tree.files), None)
+        hit = find(old, was)
+        if hit and not find(new, will):
+            yield m.group(1) + path.replace("/", "."), hit
 
 
 def load_moves(path, files):
@@ -601,24 +644,28 @@ def refs(repo, moves_file, since, top):
             if len(line) > 2000:
                 continue
             found = {}
+            specs = {s.split("?")[0] for s in JS_SPEC.findall(line)} if f.endswith(JS_EXT) else set()
+            for spec in specs:
+                hit = broken(old, new, was, will, spec, code=True)[1]
+                if hit:
+                    found[spec] = hit
+            if f.endswith(".py"):
+                found.update(broken_python_relative(old, new, was, will, line))
             for m in TOKEN.finditer(line):
                 tok = m.group().rstrip("/")
                 if "/" not in tok:
                     tok = tok.strip("()[]")
+                if tok in specs:
+                    continue
                 if "/" not in tok and "." not in tok:
                     if config and tok in gone_root_dirs:
                         found[tok] = tok
                     continue
-                if tok.startswith(("@/", "~/")):
-                    hit = old.find_up(was, tok[2:])
-                    if hit and not new.find_up(will, tok[2:]):
-                        found[tok] = hit
-                    continue
                 if not tok.startswith("/"):
-                    hit = old.find(was, tok) or old.find("", tok)
+                    known, hit = broken(old, new, was, will, tok)
                     if hit:
-                        if not (new.find(will, tok) or new.find("", tok)):
-                            found[tok] = hit
+                        found[tok] = hit
+                    if known or tok.startswith(("@/", "~/")):
                         continue
                 parts = [p for p in tok.split("/") if p not in ("", ".", "..")]
                 for k in range(len(parts) - 1):  # absolute path or URL ending in a repo path

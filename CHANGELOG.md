@@ -9,7 +9,7 @@ All notable changes to this repo are documented here. The format is based on [Ke
   - Organizes a repo's folders, file placement, naming and code structure; surveys first, proposes a plan, and waits for approval before moving anything
   - Three jobs: reorganize, restructure code, keep it organized (conventions and "where does this file go?")
   - Per-stack references for JavaScript/TypeScript, Python, monorepos, and infrastructure or homelab repos, each listing what breaks on a move
-  - Bundles `scripts/repo_map.py` (read-only, stdlib Python): `survey` reports clutter, import cycles, unresolved imports, co-changing files and location-sensitive files; `refs` lists references a move would break or did break
+  - Bundles `scripts/repo_map.py` (read-only, stdlib Python): `survey` reports clutter, import cycles, unresolved imports, co-changing files and location-sensitive files; `refs` lists references a move would break or did break; `scripts/tests/run.py` tests it in CI
   - Passes `skills-ref validate`
 - **`concise-pr-description` v1.4.0**: web viewport presets and custom request headers in `capture.sh`
   - `--mobile` (375x812) and `--tablet` (768x1024) for `web`; when combined with `--viewport` or each other, the last one on the command line wins; `--scale` is unchanged (default 2); works through `before-after` and `auto`

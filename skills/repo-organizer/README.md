@@ -22,7 +22,7 @@ npx skills add saadiqhorton/skills@repo-organizer -g
 | Restructure code | "split this 1,500-line file", "break these circular imports" |
 | Keep it organized | "where should this file go?", "write down our layout conventions" |
 
-It doesn't set up new projects, and it never pushes, deploys, or applies anything. Detailed guidance covers JavaScript/TypeScript, Python, monorepos, and infrastructure or homelab repos, including moves that can detach Docker volumes or delete live Kubernetes resources.
+It doesn't set up new projects, doesn't push unless you ask, and never deploys or applies anything. Detailed guidance covers JavaScript/TypeScript, Python, monorepos, and infrastructure or homelab repos, including moves that can detach Docker volumes or delete live Kubernetes resources.
 
 ### Script
 
@@ -42,6 +42,7 @@ python3 -I <skill-dir>/scripts/repo_map.py refs <repo> --since <commit>   # refe
 - `references/code-structure.md` — splitting files, merging duplicates, breaking cycles, deleting safely
 - `references/javascript.md`, `python.md`, `monorepo.md`, `infrastructure.md` — layouts, what breaks on a move, and checks per stack
 - `scripts/repo_map.py` — the survey and reference checker
+- `scripts/tests/run.py` — tests for the script
 - `LICENSE` — MIT
 
 ## License

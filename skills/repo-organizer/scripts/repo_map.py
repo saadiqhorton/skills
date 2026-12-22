@@ -644,7 +644,7 @@ def refs(repo, moves_file, since, top):
             if len(line) > 2000:
                 continue
             found = {}
-            specs = {s.split("?")[0] for s in JS_SPEC.findall(line)} if f.endswith(JS_EXT) else set()
+            specs = {s.split("?")[0].rstrip("/") for s in JS_SPEC.findall(line)} if f.endswith(JS_EXT) else set()
             for spec in specs:
                 hit = broken(old, new, was, will, spec, code=True)[1]
                 if hit:

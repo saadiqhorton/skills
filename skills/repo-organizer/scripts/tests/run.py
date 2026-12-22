@@ -75,6 +75,10 @@ class RepoMap(unittest.TestCase):
                            ("utils/index.ts", "shared/index.ts"))
         self.assertIn("1 references would break", out)
 
+    def test_trailing_slash_import_counts_once(self):
+        out = self.planned({"lib/index.ts": "", "main.ts": 'import { x } from "./lib/"\n'}, ("lib", "src/lib"))
+        self.assertIn("1 references would break", out)
+
     def test_relative_import_does_not_fall_back_to_root(self):
         out = self.planned({"src/utils.ts": "", "utils.ts": "", "src/main.ts": 'import { x } from "./utils"\n'},
                            ("src/utils.ts", "src/shared.ts"))

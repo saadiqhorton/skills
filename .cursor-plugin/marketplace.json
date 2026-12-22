@@ -49,6 +49,12 @@
       "source": "./skills/repo-docs",
       "version": "1.0.0",
       "description": "Audit, fix, and maintain the documentation of a public-facing GitHub repository."
+    },
+    {
+      "name": "repo-organizer",
+      "source": "./skills/repo-organizer",
+      "version": "1.0.0",
+      "description": "Organize a code repository - its folder structure, file placement, naming and the way the code itself is divided up."
     }
   ]
 }

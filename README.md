@@ -20,6 +20,7 @@ A categorized collection of agentic dev, DevOps, and personal productivity skill
 | [`concise-pr-description/`](./skills/concise-pr-description) | v1.4.0 | Self-authored; modeled on ThePrimeagen's automated Omarchy PRs (Nov 2026) and his video *"No AI Slop Manifesto"* | Writes short pull request descriptions in a before/after shape (plain title, two-line opening, Before/After screenshots or fenced output, numbered repro steps) instead of walls of text. Bundles scripts that capture visual screenshots, mark them with red boxes, attach them with `gh --attach`, and lint the PR body. |
 | [`make-it-better/`](./skills/make-it-better) | v1.0.2 | Self-authored | Makes ONE high-impact improvement to frontend UI or backend code quality in a focused pass without bloat: picks the layer (frontend/UI, backend/logic, full-stack), keeps the change small, verifies with the existing tests or typechecks, and summarizes the upgrade in 3 bullet points. Explicit invocation only. |
 | [`repo-docs/`](./skills/repo-docs) | v1.0.0 | Self-authored; follows Keep a Changelog, SemVer, Conventional Commits, and the Contributor Covenant | Audits, fixes and maintains a public GitHub repo's docs: README, `docs/`, CHANGELOG and release notes, and community files picked by project type. Four modes (full audit, after a code change, release, single task). Edits directly, commits locally without pushing, and reports. Bundles stdlib Python scripts that check links/anchors and scan for secrets and internal leaks. Agent-agnostic. |
+| [`repo-organizer/`](./skills/repo-organizer) | v1.0.0 | Self-authored; draws on caldoai's `untangle-codebase` skill, bulletproof-react, and official Next.js, Python packaging, Turborepo, Ansible, Terraform and Docker docs | Organizes a repo's folders, file placement and code structure: surveys it, proposes a structure, waits for approval, then moves files on a branch and fixes references. Covers JavaScript/TypeScript, Python, monorepos, and infrastructure or homelab repos. Bundles a read-only stdlib Python script that finds import cycles, files that change together, and references a move would break. |
 
 ## Install
 
@@ -36,6 +37,7 @@ npx skills add saadiqhorton/skills@agent-verification
 npx skills add saadiqhorton/skills@concise-pr-description
 npx skills add saadiqhorton/skills@make-it-better
 npx skills add saadiqhorton/skills@repo-docs
+npx skills add saadiqhorton/skills@repo-organizer
 
 # Global — available across all projects (omit for project-local)
 npx skills add saadiqhorton/skills@workflow-selector -g

@@ -13,7 +13,7 @@ A harness missing from this table still keeps its history somewhere under the ho
 
 ## Matching prompts to the project
 
-Match on the project's folder name as a whole path segment, not on one exact path. A worktree, a renamed folder and a tool that manages its own checkouts each log under a different path. List the matched paths in the notes so the person can spot one that doesn't belong.
+Use the project's folder name as a whole path segment to find candidate paths, not as proof that they belong to this project. Before collecting any prompts, verify each candidate's repository identity: linked worktrees share a Git common directory, and separate clones should have the same repository remote. Keep only paths that match the current project. If a candidate has no Git identity or the identity is ambiguous, ask the person before including it. List the verified paths in the notes.
 
 Where the prompt file carries no path, as with Codex, read each session's working directory and keep the sessions that ran inside the project.
 

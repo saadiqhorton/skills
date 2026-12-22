@@ -57,7 +57,7 @@ Prefer a tool the project already has over a new one. Prefer an installed skill 
 
 Session logs hold pasted secrets, customer details and unreleased work. Treat them as the most sensitive files on the machine:
 
-- Keep every working file in `.upskill/` at the project root. List `.upskill/` in `.git/info/exclude`.
+- Keep every working file in `.upskill/` at the project root. Before writing history, resolve the exclude file with `git rev-parse --git-path info/exclude`, add `.upskill/` if it is not already listed, and confirm Git ignores `.upskill/`. This also works in linked worktrees, where `.git` is a file.
 - Replace keys, tokens and email addresses with a marker as you write the working files, before any reader sees them.
 - Never quote a prompt that carries a customer's words. Describe it instead.
 - Send no history to an outside service. Subagents of this session count as local work.
@@ -71,7 +71,7 @@ Done when the notes list what the project already has on each rung.
 
 ## 2. Collect the history and the record
 
-Find where each harness on this machine keeps its sessions. [sources.md](sources.md) lists the usual places and how to confirm each one. Include every path the project has lived at, since worktrees and renamed folders log under their own names.
+Find where each harness on this machine keeps its sessions. [sources.md](sources.md) lists the usual places and how to confirm each one. Treat folder-name matches as candidates and verify repository identity before collecting them. Include every verified path the project has lived at, since worktrees and renamed folders log under their own names.
 
 Write every prompt for this project into `.upskill/`, oldest first, each with its date and session id. Split into files of at most 90,000 characters and of roughly equal size.
 

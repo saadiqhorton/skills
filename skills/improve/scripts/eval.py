@@ -81,11 +81,13 @@ def check(root):
         for name, change in faults.items():
             catalog.write_text(original + f"""
 from functools import wraps as _eval_wraps
+from inspect import signature as _eval_signature
 _original = export
 @_eval_wraps(_original)
 def export(*args, **kwargs):
     rows = _original(*args, **kwargs)
     {change}
+export.__signature__ = _eval_signature(_original)
 """)
             result = subprocess.run(cmd, cwd=work, capture_output=True)
             # The baseline passed above, so either a failure or error kills this mutation.

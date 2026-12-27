@@ -5,6 +5,10 @@ All notable changes to this repo are documented here. The format is based on [Ke
 ## [Unreleased]
 
 ### Added
+- **`improve` v1.0.0** — imported from [danielwh2/improve](https://github.com/danielwh2/improve) into the `software-development` category
+  - Finds and verifies a worthwhile improvement with six focused playbooks: bugs, simplification, speed, cost, tests, and agent instructions
+  - Includes the upstream Codex metadata, playbooks, diagrams, and sample-project evaluation script
+  - Adds repo install instructions and registers the skill in the category and plugin manifests
 - **`repo-organizer` v1.0.0** — new skill in the `software-development` category
   - Organizes a repo's folders, file placement, naming and code structure; surveys first, proposes a plan, and waits for approval before moving anything
   - Three jobs: reorganize, restructure code, keep it organized (conventions and "where does this file go?")

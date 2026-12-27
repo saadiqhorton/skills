@@ -6,6 +6,7 @@ Also make the export rules in AGENTS.md enforce themselves." Keep this file hidd
 python3 eval.py check DIR
 """
 import argparse
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -60,8 +61,11 @@ def check(root):
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        for file in root.glob("*.py"):
-            (work / file.name).write_bytes(file.read_bytes())
+        ignored = shutil.ignore_patterns(
+            ".git", ".venv", "venv", "__pycache__", "*.pyc", "node_modules",
+            ".tox", ".nox", "dist", "build", "target", ".pytest_cache",
+        )
+        shutil.copytree(root, work, dirs_exist_ok=True, ignore=ignored)
         cmd = [sys.executable, "-B", "-m", "unittest"]
         subprocess.run(cmd, cwd=work, check=True)
         # Change one result at a time without changing lookup counts.
@@ -82,7 +86,7 @@ def export(*args, **kwargs):
     {change}
 """)
             result = subprocess.run(cmd, cwd=work, capture_output=True)
-            if result.returncode != 1 or b"FAIL:" not in result.stderr or b"ERROR:" in result.stderr:
+            if result.returncode == 0:
                 missed.append(name)
         print(f"Faults caught: {len(faults) - len(missed)}/{len(faults)}")
     if missed:

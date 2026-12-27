@@ -86,7 +86,7 @@ def export(*args, **kwargs):
     {change}
 """)
             result = subprocess.run(cmd, cwd=work, capture_output=True)
-            if result.returncode == 0:
+            if result.returncode == 0 or b"FAIL:" not in result.stderr:
                 missed.append(name)
         print(f"Faults caught: {len(faults) - len(missed)}/{len(faults)}")
     if missed:

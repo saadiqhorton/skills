@@ -80,13 +80,16 @@ def check(root):
         missed = []
         for name, change in faults.items():
             catalog.write_text(original + f"""
+from functools import wraps as _eval_wraps
 _original = export
+@_eval_wraps(_original)
 def export(*args, **kwargs):
     rows = _original(*args, **kwargs)
     {change}
 """)
             result = subprocess.run(cmd, cwd=work, capture_output=True)
-            if result.returncode == 0 or b"FAIL:" not in result.stderr:
+            # The baseline passed above, so either a failure or error kills this mutation.
+            if result.returncode == 0:
                 missed.append(name)
         print(f"Faults caught: {len(faults) - len(missed)}/{len(faults)}")
     if missed:

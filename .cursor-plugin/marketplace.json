@@ -61,6 +61,12 @@
       "source": "./skills/repo-organizer",
       "version": "1.0.0",
       "description": "Organize a code repository - its folder structure, file placement, naming and the way the code itself is divided up."
+    },
+    {
+      "name": "improve",
+      "source": "./skills/improve",
+      "version": "1.0.0",
+      "description": "Use for open-ended improvements to an existing repo, module or diff."
     }
   ]
 }
